@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AidEM Flood Tool</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@700&display=swap">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.15.0/dist/maplibre-gl.css">
   <link rel="stylesheet" href="vendor/basecoat-button.css">
   <script src="fade.js"></script>
@@ -136,16 +138,9 @@
     .sidebar .audience { flex: none; display: flex; justify-content: flex-end; padding: 0 var(--sidebar-padding) var(--sidebar-padding); }
     .sidebar .audience .btn { --segment-bg: var(--toolbar-bg); --segment-text: var(--toolbar-text); }
     body.instant * { transition: none !important; } /* step opened from the URL: tools just there */
-    /* Product name, floating top-left on the map in every step */
-    .brand {
-      position: absolute; top: 10px; left: 10px; z-index: 2; box-sizing: border-box;
-      display: flex; align-items: center; gap: 5px;
-      color: #000000; font: 14px/1.2 Inter, system-ui, sans-serif; pointer-events: none;
-    }
-
     /* Layer panel top right; zoom control moves from top right to the right
        edge of the sidebar. */
-    .layer-panel { top: 40px; left: 10px; /* 10 px under the product name */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+    .layer-panel { top: 52px; left: 10px; /* 10 px under the logo */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
     body.tools .layer-panel, .layer-panel.early { opacity: 1; pointer-events: auto; }
     body.tools .maplibregl-ctrl-top-right { top: 10px; right: calc(var(--sidebar-width) + 14px); left: auto; }
     /* Attribution left of the sidebar */
@@ -254,7 +249,7 @@
 </head>
 <body>
   <div id="map"></div>
-  <div class="brand"><img src="logo.svg" alt="AidEM" width="66" height="20"> Flood Tool</div>
+  <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="home.svg" alt="" width="15" height="15"></a>
   <aside class="sidebar">
     <div class="audience button-group" role="group" aria-label="Audience">
       <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>

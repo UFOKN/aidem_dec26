@@ -1,0 +1,33 @@
+/* AidEM logo top left on the map, shared by both pages. Links to the AidEM
+   website; the home icon shows on hover and keyboard focus. */
+.brand {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #000000;
+  text-decoration: none;
+  font: 700 24.375px/1.1 "Hanken Grotesk", system-ui, sans-serif;
+  letter-spacing: -0.4875px;
+  white-space: nowrap;
+}
+.brand img {
+  display: block;
+  flex: none;
+}
+.brand .home {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.brand:hover .home,
+.brand:focus-visible .home {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand .home {
+    transition: none;
+  }
+}

@@ -4,11 +4,11 @@
 .layer-panel {
   position: absolute; top: 10px; left: 10px; z-index: 1;
   display: flex; flex-direction: column; gap: 10px; width: 294px; /* the cards under the product name, 10 px from the edge (Figma comment, Nov 19) */
-  font: 13px/1.4 system-ui, sans-serif; color: var(--panel-text);
+  font: 13px/1.4 Inter, system-ui, sans-serif; color: var(--panel-text);
 }
 /* A white card over the map: the layer panel's cards, and the EM page's legend and flood boxes */
 .panel-card {
-  font: 13px/1.4 system-ui, sans-serif; color: var(--panel-text);
+  font: 13px/1.4 Inter, system-ui, sans-serif; color: var(--panel-text);
   padding: 10px 12px;
   background: color-mix(in srgb, var(--panel-bg) 95%, transparent); border-radius: 6px;
   box-shadow: 0 1px 4px rgba(0,0,0,0.25);

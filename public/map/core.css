@@ -1,7 +1,7 @@
 /* Shared styles for pages built on map/core.js. */
 
 html, body { margin: 0; height: 100%; }
-body { font: 13px/1.4 system-ui, sans-serif; color: #222; }
+body { font: 13px/1.4 Inter, system-ui, sans-serif; color: #222; }
 #map { position: absolute; inset: 0; }
 
 /* Legend swatches (see legend() in panel.js) */
@@ -11,7 +11,7 @@ body { font: 13px/1.4 system-ui, sans-serif; color: #222; }
 .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
 
 /* Zone impact popup */
-.zone-popup .maplibregl-popup-content { padding: 10px 12px; font: 12px/1.4 system-ui, sans-serif; color: #222; min-width: 250px; }
+.zone-popup .maplibregl-popup-content { padding: 10px 12px; font: 12px/1.4 Inter, system-ui, sans-serif; color: #222; min-width: 250px; }
 .zone-popup h3 { margin: 0; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 .zone-popup h3 i { width: 12px; height: 12px; border-radius: 2px; display: inline-block; }
 .zone-popup table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -24,7 +24,7 @@ body { font: 13px/1.4 system-ui, sans-serif; color: #222; }
 
 /* Tooltip under the cursor: the flood value or a facility (core.js) */
 .value-tip { pointer-events: none; }
-.value-tip .maplibregl-popup-content { padding: 3px 6px; font: 12px/1.3 system-ui, sans-serif; color: #222; font-variant-numeric: tabular-nums; }
+.value-tip .maplibregl-popup-content { padding: 3px 6px; font: 12px/1.3 Inter, system-ui, sans-serif; color: #222; font-variant-numeric: tabular-nums; }
 .value-tip .maplibregl-popup-tip { display: none; }
 
 /* Attribution: translucent, rounded, blurred, inset from the corner (Figma) */
