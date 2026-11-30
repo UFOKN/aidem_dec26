@@ -1,8 +1,9 @@
-// The failure cascade around one facility as a small vertical tree (Figma
-// 509:2453): what it depends on above it, the facility, then what it takes
-// out (the people in its service area and the facilities that lose its
-// service, each with their own people). Styled like story 4's flood timeline:
-// facilities as tier-coloured circles with their type's icon, people as a
+// The failure cascade around one facility as a small vertical tree: the chain
+// of failures it depends on above it (back to the flooded root, each indented
+// under its cause), the facility, then what it takes out (the people in its
+// service area and the facilities that lose its service, each with their own
+// people, down to the end of the cascade; each facility once, under its first
+// cause). Styled like story 4's flood timeline: facilities as tier-coloured circles with their type's icon, people as a
 // small dot in a quieter line, one sentence per entry, each consequence
 // indented under its cause and joined by a grey elbow arrow. Each entry's time
 // stands above it, unless the entry above has the same time. Drawn at its
@@ -36,15 +37,32 @@ export function cascadeGraphSvg(info, lookup) {
   const fac = (p, what, h) => ({ name: p.name, tier: p.tier, text: `${facilityName(p.name)} ${what ?? (p.tier === 1 ? "floods" : `loses ${p.services}`)}`, type: p.type, h: h ?? p.impact_h, kids: [] });
   const ppl = (p, h) => p.area && { name: p.name, tier: Math.min(3, p.tier + 1), people: true, text: `${n(p.area.pop_day)} people lose ${p.area.service}`, h, kids: [] };
   const self = fac(info);
-  const ups = info.links.filter((l) => l.to === info.name).map((l) => lookup(l.from)).filter(Boolean).map((p) => fac(p));
+  // Upstream, causes before effects: [facility info, entry, steps from the root]
+  const chain = new Map(), seen = new Set(), arrowsUp = [];
+  const climb = (p) => {
+    seen.add(p.name);
+    const causes = p.links.filter((l) => l.to === p.name).map((l) => lookup(l.from)).filter(Boolean);
+    for (const c of causes) if (!seen.has(c.name)) climb(c);
+    const known = causes.map((c) => chain.get(c.name)).filter(Boolean);
+    const up = { entry: p === info ? self : fac(p), depth: Math.max(0, ...known.map((c) => c.depth + 1)) };
+    for (const c of known) arrowsUp.push([c.entry, up.entry]);
+    chain.set(p.name, up);
+  };
+  climb(info);
   const own = ppl(info, info.impact_h);
   if (own) self.kids.push(own);
-  for (const l of info.links.filter((l) => l.from === info.name)) {
-    const p = lookup(l.to); if (!p) continue;
-    const d = fac(p, `loses ${l.service}`, l.impact_h ?? p.impact_h), dp = ppl(p, d.h);
-    if (dp) d.kids.push(dp);
-    self.kids.push(d);
-  }
+  const shown = new Set(chain.keys());
+  const expand = (entry, cause) => {
+    const out = cause.links.filter((l) => l.from === cause.name && !shown.has(l.to)).map((l) => [l, lookup(l.to)]).filter(([, p]) => p);
+    for (const [, p] of out) shown.add(p.name); // direct ones first, before any of them expands
+    for (const [l, p] of out) {
+      const d = fac(p, `loses ${l.service}`, l.impact_h ?? p.impact_h), dp = ppl(p, d.h);
+      if (dp) d.kids.push(dp);
+      entry.kids.push(d);
+      expand(d, p);
+    }
+  };
+  expand(self, info);
   // Layout, top to bottom. Text wraps at word breaks (Inter 16 is ~8.4 px a
   // character, 14 ~7.4 px).
   const size = (e) => (e.people ? 14 : 16), cw = (e) => (e.people ? 7.4 : 8.4), lh = (e) => (e.people ? 20 : 22);
@@ -58,7 +76,7 @@ export function cascadeGraphSvg(info, lookup) {
     }
     return lines;
   };
-  const nodes = [], arrows = [];
+  const nodes = [], arrows = [...arrowsUp];
   let y = 0, lastTime = null;
   const place = (e, x) => {
     const t = e.h != null ? impactClock(e.h) : null;
@@ -70,12 +88,13 @@ export function cascadeGraphSvg(info, lookup) {
     y += ROW + (e.lines.length - 1) * lh(e);
     nodes.push(e);
   };
-  for (const u of ups) { place(u, ICON); arrows.push([u, self]); }
+  const atDepth = (d) => ICON + d * INDENT;
+  for (const u of chain.values()) if (u.entry !== self) place(u.entry, atDepth(u.depth));
   const tree = (e, x) => {
     place(e, x);
     for (const k of e.kids) { arrows.push([e, k]); tree(k, x + INDENT); }
   };
-  tree(self, ups.length ? ICON + INDENT : ICON);
+  tree(self, atDepth(chain.get(info.name).depth));
   const width = Math.ceil(Math.max(...nodes.map((e) => e.x + textX(e) + Math.max(...e.lines.map((l) => l.length * cw(e)))))) + 4;
   const top = -ICON - 2;
   const height = y - ROW + ICON + 4 - top;

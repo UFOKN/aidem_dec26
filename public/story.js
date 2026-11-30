@@ -90,7 +90,7 @@ function overviewBounds() {
 // The facility step 3 is about: Franklin Power Ventures (hypothetical),
 // flooded, whose failure takes power from the hospitals and schools it serves.
 const CASCADE_FACILITY = "Franklin Power Ventures";
-const HOSPITAL = "FRANKLIN MEMORIAL MEDICAL CENTER"; // loses power from it (step 4)
+const WATER_PLANT = "Franklin Water Utilities"; // loses power from it (step 4)
 const OVERVIEW = (fly) => ({ bounds: overviewBounds(), bearing: JOHNSTOWN.bearing, pitch: fly ? app.map.getPitch() : JOHNSTOWN.pitch, padding: TOOLS_PADDING });
 
 // Each step is a static state, so the URL (#2) always opens the same view.
@@ -158,12 +158,13 @@ const steps = [
     },
   },
   {
-    // Frame 4: a hospital outside the flood zone that loses power when
-    // Franklin Power Ventures floods: both in view, the hospital selected
+    // Frame 4: the water plant, outside the flood zone, loses power when
+    // Franklin Power Ventures floods and cuts drinking water further on: the
+    // plant selected, with its whole cascade in view
     // (its arrow from the plant and the buildings it serves).
     title: "Cascading impacts",
     html: `
-      <p>This hospital is outside the flood zone but would lose power when its energy source floods.</p>`,
+      <p>This water utility is outside the flood zone but would lose power when its energy source floods.</p>`,
     next: "Next →",
     show({ fly, slide }) {
       app.setInteractive(true);
@@ -171,12 +172,13 @@ const steps = [
       showTools(slide);
       app.setCascades(true);
       hidePill();
-      const [a, b] = [CASCADE_FACILITY, HOSPITAL].map((n) => app.facilityInfo(n).lngLat);
-      // Centred on the hospital, with the plant still in view: the bounds reach as far past the hospital as the plant is away
-      const [dx, dy] = [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])];
-      const bounds = [[b[0] - dx, b[1] - dy], [b[0] + dx, b[1] + dy]];
-      moveCamera({ bounds, bearing: JOHNSTOWN.bearing, pitch: JOHNSTOWN.pitch, padding: TOOLS_PADDING, maxZoom: 15 }, fly);
-      app.selectFacility(HOSPITAL);
+      const info = app.facilityInfo(WATER_PLANT), b = info.lngLat;
+      // The water plant with its power source and what it supplies, with room
+      // around them (the tilt pulls the nearest ones towards the edge)
+      const linked = info.links.flatMap((l) => [l.from, l.to]).map((n) => app.facilityInfo(n).lngLat);
+      const bounds = linked.reduce((box, p) => box.extend(p), new app.maplibregl.LngLatBounds(b, b));
+      moveCamera({ bounds, bearing: JOHNSTOWN.bearing, pitch: JOHNSTOWN.pitch, padding: { ...TOOLS_PADDING, top: 110, bottom: 120 }, maxZoom: 15 }, fly);
+      app.selectFacility(WATER_PLANT);
     },
   },
   {
@@ -245,17 +247,17 @@ function cascadeLayers({ keepFlood = false } = {}) {
   showImpacts({ direct: true, indirect: true });
 }
 
-// "Show cascades": a bouncing pill next to Franklin Memorial Medical Center,
+// "Show cascades": a bouncing pill next to Franklin Water Utilities,
 // always in step 3 while nothing is selected. Clicking it goes on to step 4,
-// which zooms in and selects the hospital.
+// which zooms in and selects it.
 let pill = null;
 function showPill() {
   if (!pill) {
     const el = document.createElement("div");
     el.className = "cascade-pill";
     el.innerHTML = `<button>Show cascades</button>`;
-    el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); go(3); }); // step 4 selects the hospital
-    pill = new app.maplibregl.Marker({ element: el, anchor: "left", offset: [16, 0] }).setLngLat(app.facilityInfo(HOSPITAL).lngLat);
+    el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); go(3); }); // step 4 selects the water plant
+    pill = new app.maplibregl.Marker({ element: el, anchor: "left", offset: [16, 0] }).setLngLat(app.facilityInfo(WATER_PLANT).lngLat);
   }
   if (!app.facility && current === 2) pill.addTo(app.map);
 }

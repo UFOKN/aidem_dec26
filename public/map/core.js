@@ -363,6 +363,15 @@ export async function createMap(opts) {
   for (const f of zones.features) f.properties.arrival = zoneArrival[f.properties.Zone];
   let selectedFacility = null;
   const linksOf = (name) => impactLinks.features.map((f) => f.properties).filter((l) => l.from === name || l.to === name);
+  // A facility and every facility its failure goes back to (upstreamOf) or
+  // leads on to (downstreamOf)
+  const chainOf = (name, near, far) => {
+    const names = new Set([name]); // a Set loop also visits what's added during it
+    for (const n of names) for (const f of impactLinks.features) if (f.properties[near] === n) names.add(f.properties[far]);
+    return names;
+  };
+  const upstreamOf = (name) => chainOf(name, "to", "from");
+  const downstreamOf = (name) => chainOf(name, "from", "to");
   const floodedBuildings = { type: "FeatureCollection", features: impactBuildings.features.filter((f) => f.properties.tier === 1) };
 
   // The map is limited to the flood model's extent (the flood rasters'
@@ -855,11 +864,11 @@ export async function createMap(opts) {
     get zone() { return selectedZone; },
 
     /**
-     * Show the failure cascade of a facility (by name), two levels deep: the
-     * facilities it took out and, in turn, the ones those took out, with the
-     * buildings each of them leaves without a service (the other impact
-     * buildings fade). Arrows run from the providers it depends on and along
-     * both levels, with rings around the facilities. null clears it.
+     * Show the failure cascade of a facility (by name): the facilities it took
+     * out and, in turn, the ones those took out, with the buildings each of
+     * them leaves without a service (the other impact buildings fade). Arrows
+     * run from the flooded facility it goes back to, down through every level,
+     * with rings around the facilities. null clears it.
      * With { buildings: false } the buildings wait for showAffectedBuildings().
      */
     selectFacility(name, { buildings = true } = {}) {
@@ -950,7 +959,7 @@ export async function createMap(opts) {
       const feature = impactFacilities.features.find((f) => f.properties.name === name);
       if (!feature) return null;
       const area = impactAreas.features.find((f) => f.properties.name === name)?.properties ?? null;
-      return { ...feature.properties, lngLat: feature.geometry.coordinates, links: linksOf(name), area };
+      return { ...feature.properties, lngLat: feature.geometry.coordinates, links: linksOf(name), upstream: [...upstreamOf(name)], area };
     },
 
     /**
@@ -1150,15 +1159,13 @@ export async function createMap(opts) {
   function applySelection(buildings) {
     const name = cascadesOn ? selectedFacility : null;
     const all = impactLinks.features;
-    const level1 = name ? [...new Set(all.filter((f) => f.properties.from === name).map((f) => f.properties.to))] : [];
-    const links = name
-      ? all.filter((f) => f.properties.from === name || f.properties.to === name || (level1.includes(f.properties.from) && f.properties.to !== name))
-      : [];
+    const upstream = upstreamOf(name), downstream = downstreamOf(name);
+    const links = name ? all.filter((f) => upstream.has(f.properties.to) || downstream.has(f.properties.from)) : [];
     selectedLinks = links;
     drawLinks();
     const names = name ? [...new Set([name, ...selectedLinks.flatMap((f) => [f.properties.from, f.properties.to])])] : selectedFacility ? [selectedFacility] : [];
     map.setFilter("cascade-linked", ["in", ["get", "name"], ["literal", names]]);
-    affectedNames = name ? [name, ...level1] : [];
+    affectedNames = name ? [...downstream] : [];
     linkProgress = 1;
     showAffectedBuildings(buildings ? affectedNames : []);
   }

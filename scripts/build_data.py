@@ -73,6 +73,10 @@ EVAC_SHP = SOURCE / "c_Evacuation Zones v2" / "Evacuation_Zones_v2.shp"
 # ~51,000 of them. Service areas are simplified by CASCADE_SIMPLIFY degrees.
 CASCADE_DIR = SOURCE / "cascades v4" / "output"
 CASCADE_SIMPLIFY = 0.0002  # ~20 m
+# Service areas for the schools that fail in the tertiary tier (see
+# downstream_areas): round 3's inputs, read from the team's current files.
+CIKR_SHP = SOURCE / "December_Demo_Flood_Data" / "Critical Infrastructure v4 ForKai" / "CIKR_2026_Study_Area.shp"
+STUDY_AREA_SHP = SOURCE / "December_Demo_Flood_Data" / "Study Area" / "Study Area.shp"
 
 # Modern dam at the South Fork Dam site, drawn as 3D map layers. The flood
 # scenario is fictional and doesn't describe the dam, so its size is derived
@@ -290,6 +294,91 @@ def build_evacuation_zones() -> None:
     log(f"evacuation zones: wrote {out.relative_to(ROOT)} ({out.stat().st_size // 1024} KB)")
 
 
+def gpkg_point(blob):
+    """A GeoPackage point: header, optional envelope, then WKB."""
+    from shapely import from_wkb
+
+    envelope = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(blob[3] >> 1) & 7]
+    return from_wkb(bytes(blob[8 + envelope:]))
+
+
+def downstream_areas(areas: list) -> list:
+    """Service areas for the schools that fail in the tertiary tier. The
+    cascade stops there, so it gives them none. This goes one step further
+    with its own rules: a school serves the part of the study area closer to
+    it than to any other school, and its dry buildings there lose schooling.
+    Reproduces the cascade's published school areas (checked here)."""
+    import shapely
+    from shapely.geometry import mapping, shape
+
+    # The cascade works in the flood grids' CRS, so the cell edges must too
+    with rasterio.open(RASTER_DIR / ("Depth (Max)" + RASTER_SUFFIX)) as src:
+        crs = CRS.from_wkt(src.crs.to_wkt())
+
+    def project(path: Path):
+        to_grid = Transformer.from_crs(CRS.from_wkt(path.with_suffix(".prj").read_text()), crs, always_xy=True)
+        return lambda g: shapely.transform(g, lambda c: np.column_stack(to_grid.transform(c[:, 0], c[:, 1])))
+
+    with shapefile.Reader(str(STUDY_AREA_SHP)) as shp:
+        region = shapely.union_all([project(STUDY_AREA_SHP)(shapely.force_2d(shape(s.__geo_interface__))) for s in shp.shapes()])
+    schools = {}  # cikr/<record number> -> (name, point)
+    with shapefile.Reader(str(CIKR_SHP)) as shp:
+        to_grid = project(CIKR_SHP)
+        for i, sr in enumerate(shp.iterShapeRecords()):
+            if sr.record["Point_Type"] == "Schools":
+                schools[f"cikr/{i}"] = (sr.record["NAME"].strip(), to_grid(shapely.Point(sr.shape.points[0])))
+    sites = shapely.MultiPoint(list({p.wkb: p for _, p in schools.values()}.values()))
+    cells = [c.intersection(region) for c in shapely.voronoi_polygons(sites, extend_to=region).geoms]
+
+    con = sqlite3.connect(CASCADE_DIR / "impacted_buildings.gpkg")
+    rows = con.execute("SELECT geom, pop_day, pop_night FROM all_impacted WHERE in_primary = 0").fetchall()
+    con.close()
+    from_wgs = Transformer.from_crs(4326, crs, always_xy=True)
+    pts = [gpkg_point(r[0]) for r in rows]
+    tree = shapely.STRtree(shapely.points(np.column_stack(from_wgs.transform([p.x for p in pts], [p.y for p in pts]))))
+
+    def served(point):
+        cell = next(c for c in cells if c.intersects(point))
+        inside = tree.query(cell, predicate="contains")
+        return cell, len(inside), sum(rows[i][1] or 0 for i in inside), sum(rows[i][2] or 0 for i in inside)
+
+    for f in areas:
+        p = f["properties"]
+        if p["kind"] == "Schools":
+            _, buildings, day, _ = served(schools[p["pid"]][1])
+            if (buildings, round(day)) != (p["buildings"], round(p["pop_day"])):
+                raise SystemExit(f"cascade: {p['name']}: {buildings} buildings, {day:.0f} people, "
+                                 f"published {p['buildings']}, {p['pop_day']:.0f}")
+
+    # Dry buildings are all in the cascade's output only inside the areas of
+    # providers that failed, so a new area must lie within those
+    to_wgs = Transformer.from_crs(crs, 4326, always_xy=True)
+    known = shapely.union_all([shape(f["geometry"]) for f in areas])
+    have = {f["properties"]["pid"] for f in areas}
+    new = []
+    for f in json.loads((CASCADE_DIR / "tertiary_facilities.geojson").read_text())["features"]:
+        t = f["properties"]
+        name = t["NAME"].strip()
+        if t["first_tier"] != t["tier"] or any(a["properties"]["name"].strip() == name for a in areas):
+            continue
+        pid = next((k for k, (n, _) in schools.items() if n == name and k not in have), None)
+        if t["Point_Type"] != "Schools" or pid is None:
+            raise SystemExit(f"cascade: no way to make a service area for {name}")
+        cell, buildings, day, night = served(schools[pid][1])
+        # a finer outline than the cell, so its edges stay put in lon/lat
+        area = shapely.transform(shapely.segmentize(cell, 500), lambda c: np.column_stack(to_wgs.transform(c[:, 0], c[:, 1])))
+        outside = area.difference(known).area / area.area
+        if outside > 0.001:
+            raise SystemExit(f"cascade: {outside:.1%} of {name}'s area has no building data")
+        log(f"cascade: {name} serves {buildings} buildings, {day:.0f} people")
+        new.append({"type": "Feature", "geometry": mapping(area), "properties": {
+            "pid": pid, "name": name, "kind": "Schools", "service": "schooling", "tier": "tertiary",
+            "certainty": t["certainty"], "area_basis": "nearest", "offline_h": t["impact_h"],
+            "buildings": buildings, "pop_day": day, "pop_night": night,
+        }})
+    return new
+
+
 def build_cascade() -> None:
     """Cascade layers and summary from CASCADE_DIR (see the README there)."""
     from shapely import from_wkb
@@ -303,6 +392,8 @@ def build_cascade() -> None:
 
     # Providers by id, for "caused by" names.
     areas = json.loads((CASCADE_DIR / "service_areas.geojson").read_text())["features"]
+    downstream = downstream_areas(areas)
+    areas += downstream
     provider = {f["properties"]["pid"]: f["properties"]["name"] for f in areas}
 
     pid_by_name = {}
@@ -427,6 +518,12 @@ def build_cascade() -> None:
     for (blob,) in con.execute('SELECT geom FROM "primary"'):
         envelope = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(blob[3] >> 1) & 7]
         flooded.append(from_wkb(bytes(blob[8 + envelope:])))
+    # No building names a downstream area's school as its cause: take the
+    # dry buildings inside it
+    dry = [gpkg_point(blob) for (blob,) in con.execute("SELECT geom FROM all_impacted WHERE in_primary = 0")]
+    for a in downstream:
+        poly = prep(shape(a["geometry"]))
+        by_provider[a["properties"]["pid"]] = {3: [[round(p.x, 5), round(p.y, 5)] for p in dry if poly.contains(p)]}
     for a in areas:
         pid, poly = a["properties"]["pid"], prep(shape(a["geometry"]))
         inside = [[round(p.x, 5), round(p.y, 5)] for p in flooded if poly.contains(p)]

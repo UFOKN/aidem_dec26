@@ -1394,7 +1394,7 @@
         riskRow = null,
         riskLinks = [];
       // The "Show cascades" pill's facility and marker (syncPill)
-      const PILL_FACILITY = "FRANKLIN MEMORIAL MEDICAL CENTER";
+      const PILL_FACILITY = "Franklin Water Utilities";
       let pill = null;
       // Rows the picked row doesn't fade: itself, the facilities it depends on
       // (up the cascade) and those it takes out (down it), each with its people.
@@ -2545,7 +2545,7 @@
         const info = app.facilityInfo(name);
         if (!info) return;
         const names = [
-          ...new Set([name, ...info.links.flatMap((l) => [l.from, l.to])]),
+          ...new Set([...info.upstream, ...info.links.flatMap((l) => [l.from, l.to])]),
         ];
         const b = boundsOf(
           app.impactAreas.features.filter((f) =>
@@ -2590,9 +2590,9 @@
         app.setTime(riskEvents[i].h);
       });
 
-      // "Show cascades" (as story 5): a bouncing pill next to Franklin Memorial
-      // Medical Center on the risk overview step while nothing is selected.
-      // Clicking it picks the hospital's timeline row.
+      // "Show cascades" (as story 5): a bouncing pill next to Franklin Water
+      // Utilities on the risk overview step while nothing is selected.
+      // Clicking it picks the plant's timeline row.
       function syncPill() {
         const on =
           STEPS[step].page === "risk" &&
