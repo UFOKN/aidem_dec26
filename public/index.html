@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AidEM Flood Tool</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap">
@@ -138,13 +139,13 @@
     /* Product name, floating top-left on the map in every step */
     .brand {
       position: absolute; top: 10px; left: 10px; z-index: 2; box-sizing: border-box;
-      display: flex; align-items: center;
+      display: flex; align-items: center; gap: 5px;
       color: #000000; font: 14px/1.2 Inter, system-ui, sans-serif; pointer-events: none;
     }
 
     /* Layer panel top right; zoom control moves from top right to the right
        edge of the sidebar. */
-    .layer-panel { top: 37px; left: 10px; /* 10 px under the product name */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+    .layer-panel { top: 40px; left: 10px; /* 10 px under the product name */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
     body.tools .layer-panel, .layer-panel.early { opacity: 1; pointer-events: auto; }
     body.tools .maplibregl-ctrl-top-right { top: 10px; right: calc(var(--sidebar-width) + 14px); left: auto; }
     /* Attribution left of the sidebar */
@@ -226,15 +227,12 @@
     .sidebar tr.use td { color: #555555; }
     .sidebar tr.use[hidden] { display: none; }
     /* Lives at risk: two bars on one scale; labels above the first, below the second */
-    .sidebar .lives-bars { min-height: 104px; margin-bottom: 16px; }
+    .sidebar .lives-bars + table { margin-top: 16px; }
     .sidebar .lives-bars .lbl { display: flex; justify-content: space-between; box-sizing: border-box; line-height: 18px; }
     .sidebar .lives-bars .lbl span { color: #555555; }
     .sidebar .lives-bars .lbl b { font-weight: 600; font-variant-numeric: tabular-nums; }
     .sidebar .lives-bars .bar { height: 8px; margin-top: 6px; }
     .sidebar .lives-bars .bar.second { margin: 13px 0 8px; background: #ae4d1d; }
-    .sidebar .lives-bars + table.group, .sidebar .lives-bars ~ table.group { margin-top: 0; }
-    /* Its own group, set apart from the tables above */
-    .sidebar table.group { margin-top: 16px; }
     /* The cascade timeline (hidden for now, SHOW_TIMELINE in story.js) */
     .sidebar .cascade { position: relative; margin: 0; padding: 0; list-style: none; }
     .sidebar .cascade li { position: relative; display: block; padding: 4px 0; cursor: pointer; }
@@ -256,7 +254,7 @@
 </head>
 <body>
   <div id="map"></div>
-  <div class="brand">AidEM Flood Tool</div>
+  <div class="brand"><img src="logo.svg" alt="AidEM" width="66" height="20"> Flood Tool</div>
   <aside class="sidebar">
     <div class="audience button-group" role="group" aria-label="Audience">
       <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>

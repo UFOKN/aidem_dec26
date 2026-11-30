@@ -417,8 +417,8 @@ function facilityHtml(p) {
       <h2><i style="background:${tier.color}"></i>${facilityName(p.name)}</h2>
       <p class="type">${p.type}</p>
       <table>
-        <tr><td>${tier.label}</td><td>${status}</td></tr>
-        <tr><td>Offline</td><td>${when ?? "no time"}</td></tr>
+        <tr><td>Impact</td><td>${status}</td></tr>
+        <tr><td>Time of impact</td><td>${when ?? "no time"}</td></tr>
       </table>
     </section>
     ${current < 2 ? `<section>
@@ -438,7 +438,7 @@ function sidebarHtml() {
   return `<div class="scroll">
     <section>
     <h2>Flood modeling</h2>
-    ${floodTables()}
+    ${floodTables(n(Object.keys(ZONES).reduce((a, z) => a + app.zoneStats(+z).All_Collps, 0)))}
     </section>
     <section class="indirect" hidden></section></div>`;
 }
@@ -477,9 +477,6 @@ function impactsHtml(cascaded = true) {
     <h2>Estimated life loss</h2>
     ${livesBars(zones)}
     ${cascaded ? `<table><tr><td>Indirect</td><td>${sum("Ind_LL")}</td></tr></table>` : ""}
-    <table class="group">
-      <tr><td>Structures likely to collapse</td><td>${sum("All_Collps")}</td></tr>
-    </table>
     </section>${allImpactsHtml(!cascaded)}`;
 }
 

@@ -5,8 +5,11 @@ import { BREACH_HOURS, clock } from "./map/core.js";
 const FLOODED_AREA_SQ_MI = 4.9; // cells with depth > 0, computed once from the source GeoTIFFs
 const row = (label, value) => `<tr><td>${label}</td><td>${value}</td></tr>`;
 
-/** The flood scenario's key facts as a table (no heading; callers wrap it). */
-export function floodTables() {
+/**
+ * The flood scenario's key facts as a table (no heading; callers wrap it).
+ * collapsing: the number of structures likely to collapse, as the page formats counts.
+ */
+export function floodTables(collapsing) {
   return `
     <table>
       ${row("Location", "South Fork Dam")}
@@ -14,6 +17,7 @@ export function floodTables() {
       ${row("Overtopping starts", clock(0))}
       ${row("Dam breach", clock(BREACH_HOURS))}
       ${row("Flooded area", `${FLOODED_AREA_SQ_MI} sq mi`)}
+      ${row("Structures likely to collapse", collapsing)}
     </table>`;
 }
 

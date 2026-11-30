@@ -173,7 +173,7 @@ export const IMPACT_TIERS = {
   1: { label: "Flooded", color: "#7a0177" },
   // "Indirect impacts" is the umbrella for tiers 2 and 3 (layer group, sidebar).
   2: { label: "Loss of service", note: "Depends on a flooded facility", color: "#d6336c" },
-  3: { label: "Cascading loss of service", note: "Depends on facility that lost service", color: "#f39c12", stroke: "#9a5b00" },
+  3: { label: "Cascading loss of service", note: "Depends on dry facility that lost service", color: "#f39c12", stroke: "#9a5b00" },
 };
 // Service areas are never drawn; their data gives the buildings and people
 // per facility and the overview bounds.

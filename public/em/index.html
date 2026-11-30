@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AidEM Flood Tool · Emergency Managers</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -102,6 +103,7 @@
         box-sizing: border-box;
         display: flex;
         align-items: center;
+        gap: 5px;
         color: #000000;
         font:
           14px/1.2 Inter,
@@ -347,9 +349,6 @@
         font-variant-numeric: tabular-nums;
       }
       .facts table + table {
-        margin-top: 24px;
-      }
-      .facts table.group {
         margin-top: 24px;
       }
       .facts th {
@@ -604,9 +603,6 @@
         text-align: right;
         width: 120px;
       }
-      .risk .tiers.collapse {
-        margin-top: 16px;
-      }
       .risk .tiers td.none {
         color: #bbbbbb;
       }
@@ -822,14 +818,14 @@
       .map-legend {
         position: absolute;
         left: 10px;
-        top: 37px;
+        top: 40px;
         z-index: 2;
         width: 294px;
         box-sizing: border-box;
       }
       /* Story 5's layer panel (overview), below the product name, with story 5's toggle colours */
       .layer-panel {
-        top: 37px;
+        top: 40px;
         left: 10px;
         z-index: 2;
         --segment-bg: #4a5d70;
@@ -1325,7 +1321,7 @@
   <body>
     <div class="split">
       <div id="map"></div>
-      <div class="brand">AidEM Flood Tool</div>
+      <div class="brand"><img src="../logo.svg" alt="AidEM" width="66" height="20" /> Flood Tool</div>
       <div class="content">
         <div class="audience button-group" role="group" aria-label="Audience">
           <button class="btn to-usace" data-variant="outline" data-size="sm" aria-pressed="false">
@@ -1400,7 +1396,7 @@
         return Math.round(v / step) * step;
       };
       const n = (v) => roundCount(v).toLocaleString("en-US");
-      // Facility counts are never rounded (user, Nov 19): there are few of them and each one matters
+      // Facility counts are never rounded (there are few and each one matters), nor is the structures likely to collapse figure
       const nFac = (v) => Math.round(v).toLocaleString("en-US");
       const first = (t) => impacts.buildings[t].first_affected;
 
@@ -1599,13 +1595,10 @@
           <tr><td>Direct, with 2\u202F–\u202F6 h warning</td><td>${n(sum("LL_D_Amp"))}</td></tr>
           <tr><td>Indirect</td><td>${n(sum("Ind_LL"))}</td></tr>
         </table>
-        <table class="tiers collapse">
-          <tr><td>Structures likely to collapse</td><td>${n(sum("All_Collps"))}</td></tr>
-        </table>
         <h3>Estimated impact</h3>
         <div class="bar" role="img" aria-label="People affected by tier">${tiers.map((t) => `<span style="flex:${t.pop_day}; ${swatch(t.i)}" title="${IMPACT_TIERS[t.i].label}: ${n(t.pop_day)} people"></span>`).join("")}</div>
         <table class="tiers">
-          <tr><th></th><th>People</th><th>Buildings</th><th>Facilities</th></tr>
+          <tr><th></th><th>People</th><th>Buildings</th><th>Critical facilities</th></tr>
           ${tiers
             .map((t) => {
               const tierUses = useByTier?.[t.key];
@@ -1638,11 +1631,11 @@
       // its layer on the map, like the map's own toggle (FLOODS)
       const FLOOD_LOOK = {
         depth_max:
-          "2 ft of water is enough to sweep cars away and put ground floors out of use.",
+          "Just 2 ft of water are enough to sweep cars away and put ground floors out of use",
         velocity_max:
-          "Even shallow water can knock people over and damage buildings when it moves fast.",
+          "When it moves fast, even shallow water can knock people off their feet and damage buildings",
         arrival_first:
-          "Places the water reaches first need warning first, and the time until it arrives is how long people have to leave.",
+          "Places the water reaches first need warning first",
       };
       // Each view's question, in this order (the map's toggle keeps its short
       // labels and order, FLOODS)
@@ -1664,7 +1657,7 @@
           label: "Flooding",
           title: "Flooding",
           html: () =>
-            `<div class="facts">${floodTables()}</div>${floodLayersHtml()}`,
+            `<div class="facts">${floodTables(nFac(sum("All_Collps")))}</div>${floodLayersHtml()}`,
         },
         {
           id: "risk",
@@ -1675,14 +1668,14 @@
         },
         {
           id: "eap",
-          group: "Customize",
+          group: "Add local context",
           label: "Emergency Action plan",
           title: "Emergency Action plan",
           html: () => (uploaded ? uploadedHtml + zonesHtml() : uploadBoxHtml),
         },
         {
           id: "plan",
-          group: "Reduce risk",
+          group: "Act",
           label: "Evacuation notices",
           title: "Evacuation notices",
           html: () => (uploaded ? noticesHtml() : uploadBoxHtml),
@@ -1768,8 +1761,8 @@
       const label = (s) => `<span class="label">${s.label}</span>`;
       const overviewHtml = () => `
       <header><p class="shared">Report shared by USACE today</p><h1>South Fork Dam: Planning for dam failure</h1></header>
-      <p class="lead">If South Fork Dam fails, about ${n(sum("PAR_Day"))} people are directly in the flood zone.${impacts ? ` Another ${n(first("secondary").pop_day + first("tertiary").pop_day)} lose power, drinking water, schooling or hospital care, because a facility they rely on fails.` : ""} With little warning, a daytime failure could cost around ${n(sum("LL_D_Min"))} lives.</p>
-      <p class="lead">${n(sum("All_Struct"))} buildings are in the flood zone, ${nFac(sum("Crt_Struct"))} of them critical facilities.</p>
+      <p class="lead">If South Fork Dam breaches, about ${n(sum("PAR_Day"))} people will be directly in the flood zone.${impacts ? ` Another ${n(first("secondary").pop_day + first("tertiary").pop_day)} will lose power, drinking water, schooling or hospital care, because a facility they rely on fails.` : ""} With little warning, a daytime dam breach could cost around ${n(sum("LL_D_Min"))} lives.</p>
+      <p class="lead">${n(sum("All_Struct"))} buildings will be in the flood zone, ${nFac(sum("Crt_Struct"))} of them critical facilities.</p>
       ${[...new Set(SECTIONS.map((s) => s.group))]
         .map(
           (g) => `<section class="group">
@@ -1950,7 +1943,7 @@
           guidance:
             "Evacuate now and be out by [time]. Go uphill, away from the river, via [route]. Take medication, pets and documents. Do not drive through water.",
           expiration:
-            "This message will be updated by [time], or sooner if things change.",
+            "This message will be updated by [time], or sooner if the situation changes.",
         };
       };
       // A pre-drafted notice without parts yet: an evacuation order starts from
@@ -2350,7 +2343,7 @@
       })();
       const ASK_HTML = `<div class="ask" aria-hidden="true">
       <span class="label">Ask a question about this event</span>
-      <div class="field"><p></p><span class="btn send" data-variant="secondary" data-size="icon" role="button" aria-disabled="true" data-tip="This feature is not possible in this demo"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15V1M1 5l4-4 4 4"/></svg></span></div>
+      <div class="field"><p></p><span class="btn send" data-variant="secondary" data-size="icon" role="button" aria-disabled="true" data-tip="This feature will be available soon"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15V1M1 5l4-4 4 4"/></svg></span></div>
     </div>`;
       // Pages swipe in from the right when the story or the reader goes deeper (or on to a later
       // page), and from the left when they go back, the overview included.
