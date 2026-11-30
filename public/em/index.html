@@ -930,6 +930,41 @@
           system-ui,
           sans-serif;
       }
+      .notice-modal .actions .btn.publish {
+        background: #245cc5;
+        color: #ffffff;
+      }
+      .toast {
+        position: fixed;
+        top: 16px;
+        left: 50%;
+        translate: -50% 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 12px 16px;
+        border-radius: 8px;
+        background: #222222;
+        color: #ffffff;
+        font: 500 14px/20px Inter, system-ui, sans-serif;
+        box-shadow: var(--shadow-lg);
+        animation: toast-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      .toast svg {
+        color: #7ddc8a;
+      }
+      @keyframes toast-in {
+        from {
+          opacity: 0;
+          translate: -50% -24px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .toast {
+          animation: none;
+        }
+      }
       /* Close (×) in the top-right corner */
       .notice-modal .close {
         position: absolute;
@@ -982,7 +1017,7 @@
       .notice-modal .body {
         display: grid;
         grid-template-columns: minmax(0, 1fr) 340px;
-        gap: 24px;
+        gap: 40px;
         align-items: start;
       }
       .notice-modal .parts {
@@ -994,8 +1029,6 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding-left: 16px;
-        border-left: 4px solid var(--part);
       }
       .notice-modal .part .label {
         display: flex;
@@ -1008,9 +1041,25 @@
         font-weight: 600;
         color: #000000;
       }
+      /* The part's colour, as in the preview: a swatch before its label */
+      .notice-modal .part .label strong::before {
+        content: "";
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 8px;
+        border-radius: 2px;
+        background: var(--part);
+        vertical-align: -1px;
+      }
       .notice-modal .part .label span {
         font-size: 13px;
         color: #888888;
+      }
+      .notice-modal .part textarea[aria-invalid="true"] {
+        border-color: #b3261e;
+        background: #fdf3f2;
+        box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.12);
       }
       .notice-modal .part textarea {
         resize: none;
@@ -1035,9 +1084,20 @@
         padding: 16px;
         background: #f5f5f5;
       }
+      /* The two columns' subheadings, set like the question labels */
+      .notice-modal .parts > .head,
       .notice-modal .preview .head {
-        font-size: 13px;
-        color: #555555;
+        font-size: 14px;
+        font-weight: 600;
+        color: #000000;
+      }
+      /* Level with "Preview", inside its box */
+      .notice-modal .parts > .head {
+        padding-top: 16px;
+        line-height: 1.3;
+      }
+      .notice-modal .preview .head {
+        line-height: 1.3;
       }
       .notice-modal .preview .text {
         margin: 0;
@@ -1053,8 +1113,8 @@
         -webkit-box-decoration-break: clone;
         box-decoration-break: clone;
       }
-      .notice-modal .preview .order {
-        margin: 0;
+      .notice-modal .order {
+        margin: -8px 0 0; /* close under its subheading */
         font-size: 12px;
         line-height: 17px;
         color: #777777;
@@ -1916,16 +1976,16 @@
           </div>
         </div>
         <div class="body">
-          <div class="parts">${PARTS.map(
+          <div class="parts"><span class="head">Compose</span><p class="order"></p>${PARTS.map(
             (q) => `<label class="part" style="--part:${q.color}">
             <span class="label"><strong>${q.label}</strong><span>${q.hint}</span></span>
             <textarea class="textarea" name="${q.key}" rows="1">${esc(parts[q.key] ?? "")}</textarea>
             ${q.key in DATA ? `<span class="data" data-key="${q.key}"${DATA[q.key] ? "" : " hidden"}>${DATA[q.key]}</span>` : ""}
           </label>`,
           ).join("")}</div>
-          <div class="preview" aria-live="polite"><span class="head">Preview</span><p class="text"></p><p class="order"></p><p class="count"></p></div>
+          <div class="preview" aria-live="polite"><span class="head">Preview</span><p class="text"></p><p class="count"></p></div>
         </div>
-        <div class="actions"><button value="cancel" class="btn cancel" data-variant="outline">Cancel</button><button value="save" class="btn save">Save draft</button></div>
+        <div class="actions"><button value="cancel" class="btn cancel" data-variant="outline">Cancel</button><button value="save" class="btn save">Save draft</button><button value="publish" class="btn publish">Publish</button></div>
       </form>`;
         modal.dataset.length = length;
         modal.dataset.zone = z;
@@ -1976,19 +2036,19 @@
         const l = LENGTHS[modal.dataset.length],
           parts = currentParts();
         const text = assemble(parts, l.order);
-        const missing = PARTS.filter((q) => !parts[q.key].trim()).map((q) =>
-          q.label.toLowerCase(),
-        );
         const over = l.limit && text.length > l.limit;
         // Each part shaded in its composer colour
         modal.querySelector(".preview .text").innerHTML = l.order
           .filter((k) => parts[k].trim())
           .map((k) => `<span class="seg" style="--part:${PARTS.find((q) => q.key === k).color}">${esc(parts[k].trim())}</span>`)
           .join(" ");
-        modal.querySelector(".preview .order").textContent = l.note;
+        modal.querySelector(".order").textContent = l.note;
+        // Empty fields look like an error to get filled in, though none is required
+        for (const q of PARTS)
+          modal.querySelector(`textarea[name="${q.key}"]`).setAttribute("aria-invalid", !parts[q.key].trim());
         const count = modal.querySelector(".preview .count");
-        count.textContent = `${l.limit ? `${text.length} / ${l.limit}` : `${text.length}`} characters · ${missing.length ? `missing: ${missing.join(", ")}` : "all five parts"}`;
-        count.classList.toggle("warn", !!(over || missing.length));
+        count.textContent = `${l.limit ? `${text.length} / ${l.limit}` : `${text.length}`} characters`;
+        count.classList.toggle("warn", !!over);
       }
       modal.addEventListener("input", (e) => {
         if (e.target.matches(".part textarea")) {
@@ -2012,25 +2072,61 @@
       });
       // On submit rather than on "close", which the browser fires later. The
       // card shows the full message; the parts and length stay with it for editing.
+      // Publishing: the composer takes off through the top of the window, then
+      // a toast says who it reached
+      async function sendOff(to) {
+        if (modal.dataset.sending) return;
+        modal.dataset.sending = "true";
+        let flight;
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          flight = modal.animate(
+            [
+              { transform: "none", opacity: 1, easing: "ease-in-out" },
+              // eases in and out, so it doesn't rush off at the end
+              { transform: "translateY(32px) scale(0.94)", opacity: 1, offset: 0.25, easing: "cubic-bezier(0.45, 0, 0.35, 1)" },
+              { transform: "translateY(-120vh) scale(0.45)", opacity: 0.4 },
+            ],
+            { duration: 1200, fill: "forwards" },
+          );
+          await flight.finished;
+        }
+        modal.close();
+        flight?.cancel();
+        delete modal.dataset.sending;
+        toast(`Notice sent to ${to}`);
+      }
+      function toast(text) {
+        document.querySelector(".toast")?.remove();
+        const t = document.createElement("div");
+        t.className = "toast";
+        t.setAttribute("role", "status");
+        t.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg><span></span>`;
+        document.body.append(t);
+        t.querySelector("span").textContent = text; // after insertion, so it's announced
+        setTimeout(() => t.remove(), 5000);
+      }
       modal.addEventListener("submit", (e) => {
-        if (e.submitter?.value !== "save") return;
+        const publish = e.submitter?.value === "publish";
+        if (!publish && e.submitter?.value !== "save") return;
+        if (publish) e.preventDefault(); // it closes itself, after flying off
         const audience = e.target.audience.value,
           parts = currentParts();
         const message = assemble(parts, LENGTHS.full.order) || "[Notice text]";
         let card = editing;
+        const to =
+          audience === "County"
+            ? "the county"
+            : audience.startsWith("Residents of")
+              ? audience.replace("Residents", "residents")
+              : audience;
         if (!card && editingList) {
-          const to =
-            audience === "County"
-              ? "the county"
-              : audience.startsWith("Residents of")
-                ? audience.replace("Residents", "residents")
-                : audience;
           editingList.insertAdjacentHTML(
             "beforeend",
             noticeCard(`Notice to ${esc(to)}`, ""),
           );
           card = editingList.lastElementChild;
         }
+        if (publish) sendOff(to);
         if (!card) return;
         card.querySelector(".body").textContent = message;
         Object.assign(card.dataset, {
