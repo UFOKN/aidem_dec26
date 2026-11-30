@@ -1,0 +1,340 @@
+/* The question field and the agent's window (ask.js) */
+.ask {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ask .label {
+  padding: 0 16px 0 12px;
+  font: 13px/16px Inter, system-ui, sans-serif;
+  color: #555555;
+}
+.ask .label[hidden] {
+  display: none;
+}
+.ask .field {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #f5f5f5;
+}
+.ask .field:focus-within {
+  border-color: #888888;
+}
+/* The typed example and the textarea share one cell */
+.ask .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  display: grid;
+  align-items: center;
+}
+.ask .input > * {
+  grid-area: 1 / 1;
+  margin: 0;
+  font: 16px/24px Inter, system-ui, sans-serif;
+  color: #000000;
+}
+.ask .input p {
+  pointer-events: none;
+}
+.ask .input p[hidden] {
+  display: none;
+}
+.ask .rest {
+  visibility: hidden;
+}
+/* Typing caret */
+.ask .typed::after {
+  content: "";
+  display: inline-block;
+  width: 1.5px;
+  height: 18px;
+  margin-right: -1.5px;
+  vertical-align: -3px;
+  background: #000000;
+  animation: ask-caret 1s steps(1) infinite;
+}
+.ask p.typing .typed::after {
+  animation: none;
+}
+@keyframes ask-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.ask textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  max-height: 120px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  resize: none;
+}
+.ask.typewriting textarea {
+  height: 100%;
+  cursor: text;
+}
+.ask .send {
+  flex: none;
+}
+/* The logo's blue */
+.ask .btn.send[data-variant] {
+  background: #245cc5;
+  color: #ffffff;
+  cursor: pointer;
+}
+.ask .btn.send[data-variant]:hover {
+  background: #1d4ba3;
+}
+/* Examples, above the field since it sits at the bottom of the screen */
+.ask .options {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - 16px);
+  z-index: 3;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  box-shadow: var(--shadow-md);
+}
+.ask .options[hidden] {
+  display: none;
+}
+.ask .options li {
+  padding: 8px;
+  border-radius: 4px;
+  font: 14px/20px Inter, system-ui, sans-serif;
+  cursor: pointer;
+}
+.ask .options li:hover,
+.ask .options li[aria-selected="true"] {
+  background: #f5f5f5;
+}
+
+/* Slides over the side panel, 16px narrower so the panel shows beside it */
+.agent {
+  position: absolute;
+  inset: 0 0 0 16px;
+  box-shadow: var(--shadow-lg);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  outline: 0;
+  font: 14px/1.5 Inter, system-ui, sans-serif;
+}
+.agent[hidden] {
+  display: none;
+}
+/* As tall as the toolbar it covers (toolbar.css) */
+.agent header {
+  flex: none;
+  box-sizing: border-box;
+  height: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px 0 20px;
+  border-bottom: 1px solid #cccccc;
+}
+.agent header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.agent .btn.close {
+  width: 32px;
+  height: 32px;
+  color: #555555;
+  cursor: pointer;
+}
+.agent .btn.close[data-variant="ghost"]:hover {
+  background: #f0f0f0;
+  color: #000000;
+}
+/* Messages are set like the report: its text, headings and table rows */
+.agent .messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  font: 16px/1.5 Inter, system-ui, sans-serif;
+  color: #000000;
+}
+/* The example questions, as the agent's: on the left, in grey */
+.agent .suggestions p {
+  margin: 0 0 8px;
+  font-size: 0.875em;
+  color: #555555;
+}
+.agent .suggestions ul {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.agent .suggestions li {
+  max-width: 85%;
+}
+.agent .suggestions .btn[data-variant] {
+  height: auto;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #f0f0f0;
+  color: #000000;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.agent .suggestions .btn[data-variant]:hover {
+  background: #e3e3e3;
+}
+/* The reader's question, in the logo's blue */
+.agent .question {
+  width: fit-content;
+  max-width: 85%;
+  margin: 0 0 24px auto;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #245cc5;
+  color: #ffffff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.agent .answer {
+  margin-bottom: 40px;
+}
+.agent .answer h3 {
+  margin: 0;
+  padding: 0 0 10px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+}
+.agent .answer h4 {
+  margin: 40px 0 0;
+  padding: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.agent .answer p,
+.agent .answer ul,
+.agent .answer ol {
+  margin: 0 0 12px;
+}
+.agent .answer ul,
+.agent .answer ol {
+  padding-left: 20px;
+}
+/* Space between an answer's sections: its headings, bold labels, tables and
+   closing note */
+.agent .answer .subhead,
+.agent .answer > p:last-child:not(:first-child) {
+  margin-top: 32px;
+}
+.agent .answer .subhead {
+  font-size: 18px;
+}
+.agent .answer h3 + .subhead {
+  margin-top: 16px;
+}
+.agent .answer li {
+  margin-bottom: 8px;
+}
+.agent .answer strong {
+  font-weight: 600;
+}
+.agent .answer em {
+  font-style: normal;
+  color: #555555;
+}
+.agent .answer hr {
+  margin: 40px 0 0;
+  border: 0;
+  border-top: 1px solid #e3e3e3;
+}
+.agent .answer blockquote {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 20px;
+  color: #555555;
+}
+.agent .answer code {
+  font: inherit;
+}
+.agent .answer .table {
+  overflow-x: auto;
+  margin: 32px 0;
+}
+.agent .answer hr + h4 {
+  margin-top: 24px;
+}
+.agent .answer table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.agent .answer th {
+  padding: 4px 12px 4px 0;
+  font-size: 12px;
+  font-weight: 400;
+  color: #888888;
+  text-align: left;
+  vertical-align: bottom;
+}
+.agent .answer td {
+  padding: 8px 12px 8px 0;
+  border-top: 1px solid #e3e3e3;
+  vertical-align: top;
+}
+.agent > .ask {
+  flex: none;
+  padding: 0 16px 16px;
+}
+.agent > .ask .options {
+  left: 16px;
+  right: 16px;
+  bottom: calc(100% + 8px);
+}
+
+/* The USACE sidebar is set smaller than the EM report, and so are its answers */
+.sidebar .agent .messages {
+  padding: 16px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.sidebar .agent .answer h3 {
+  font-size: 18px;
+  line-height: 24px;
+}
+.sidebar .agent .answer h4 {
+  margin-top: 32px;
+  font-size: 16px;
+}
+.sidebar .agent .answer .subhead {
+  font-size: 16px;
+}
+.sidebar .agent .answer table {
+  font-size: 12px;
+  line-height: 16px;
+}
+

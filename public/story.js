@@ -5,6 +5,7 @@
 import { createMap, loadData, BREACH_HOURS, IMPACT_TIERS, ZONES, impactClock, facilityName, FACILITY_ICONS, facilityIconSvg } from "./map/core.js";
 import { createPanel } from "./map/panel.js";
 import { cascadeGraphSvg } from "./map/cascade-graph.js";
+import { createAgent } from "./agent/ask.js";
 import { floodTables, toggleUses } from "./summary.js";
 
 // Opening view on the South Fork Dam (from the explorer's URL
@@ -386,6 +387,24 @@ function hideTools() {
 // summary, and flood figures from the flood rasters.
 
 const sidebar = document.querySelector(".sidebar");
+// The agent's window (agent/ask.js) covers the sidebar. An answer about a
+// facility or a place shows it on the map; closing goes back to the step.
+const agent = createAgent({
+  prompts: await fetch("em/prompts.json").then((r) => r.json()).catch(() => []),
+  container: sidebar,
+  onAnswer: ({ facility, view }) => {
+    // Their names differ from the data's in case
+    const name = facility && [facility, facility.toUpperCase()].find((n) => app.facilityInfo(n));
+    if (name) for (const g of ["directImpacts", "indirectImpacts"]) app.setLayer(g, true);
+    app.selectFacility(name || null);
+    if (view) app.map.flyTo({ ...view, offset: [-40, 0], duration: 1200 });
+  },
+  onClose: () => {
+    app.selectFacility(null);
+    steps[current].show({ fly: true, slide: false });
+  },
+});
+sidebar.querySelector(".ask-agent").addEventListener("click", agent.open);
 // Rows that open the buildings by use (indirect impacts).
 sidebar.addEventListener("click", toggleUses);
 const card = document.querySelector(".card");
@@ -656,6 +675,7 @@ function go(i) {
   if (i < 0 || i >= steps.length || i === current) return;
   const from = current;
   current = i;
+  agent.close();
   skip = null;
   stopGlide?.();
   stopGlide = null;

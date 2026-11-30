@@ -6,6 +6,8 @@
     <title>AidEM Flood Tool · Emergency Managers</title>
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../brand.css" />
+    <link rel="stylesheet" href="../agent/ask.css" />
+    <link rel="stylesheet" href="../toolbar.css" />
     <link rel="stylesheet" href="../fonts/fonts.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -69,25 +71,6 @@
           sans-serif;
       }
 
-      /* Audience toggle at the top of the report (no top bar in story 4).
-       On white, the selected side is the dark toolbar colour. */
-      .audience {
-        flex: none;
-        align-self: flex-end; /* Basecoat's button-group is only as wide as its buttons: right-aligned (annotation, Nov 19) */
-        width: auto;
-        display: flex;
-        justify-content: flex-end;
-        padding: 16px 16px 0;
-        background: #ffffff;
-      }
-      .content:has(.report.detail) .audience {
-        padding-right: 20px;
-      }
-      .audience .btn {
-        --segment-bg: var(--toolbar-bg);
-        --segment-text: var(--toolbar-text);
-      }
-
       /* Split: map left, report right, 100px narrower than half and at most 700px; the report scrolls on its own */
       .split {
         position: relative;
@@ -105,6 +88,7 @@
         flex-direction: column;
         min-height: 0;
         overflow-x: clip; /* a page swipes in from the side (render) */
+        position: relative; /* the agent's window covers it */
         z-index: 3; /* its shadow over the map, as the USACE sidebar's */
         box-shadow: var(--shadow-md);
       }
@@ -122,86 +106,15 @@
       .report > * + * {
         margin-top: 40px;
       }
-      /* Question prompt at the end of every page (Figma: Story 4 / Flooding),
-       not interactive yet: at the bottom of the screen while the page is
-       shorter, after the content when it's longer */
+      /* Question prompt at the end of every page (agent/ask.css): at the bottom of
+       the screen while the page is shorter, after the content when it's longer */
       .report > .ask {
         margin-top: auto;
         padding-top: 90px; /* 40 px gap and 50 px more (annotation) */
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
       }
-      .ask .label {
-        padding: 0 16px 0 12px;
-        font:
-          13px/16px Inter,
-          system-ui,
-          sans-serif;
-        color: #555555;
-      }
-      .ask .field {
-        display: flex;
-        align-items: center;
-        gap: 16px;
-        padding: 8px 8px 8px 12px;
-        border: 1px solid #d9d9d9;
-        border-radius: 8px;
-        background: #f5f5f5;
-      }
-      .ask .field p {
-        flex: 1;
-        min-height: 24px;
-        margin: 0;
-        font:
-          16px/24px Inter,
-          system-ui,
-          sans-serif;
-        color: #000000;
-      }
-      /* Typing caret (askTyper) */
-      .ask .field p::after {
-        content: "";
-        display: inline-block;
-        width: 1.5px;
-        height: 18px;
-        margin-left: 1px;
-        vertical-align: -3px;
-        background: #000000;
-        animation: caret 1s steps(1) infinite;
-      }
-      .ask .field p.typing::after {
-        animation: none;
-      }
-      @keyframes caret {
-        50% {
-          opacity: 0;
-        }
-      }
-      .ask .send {
-        flex: none;
-      }
-      /* Sending is not part of the demo: greyed out, with a note on hover */
-      .ask .send {
-        position: relative;
-        cursor: not-allowed;
-        opacity: 0.6;
-      }
-      .ask .send:hover::after {
-        content: attr(data-tip);
-        position: absolute;
-        right: 0;
-        bottom: calc(100% + 8px);
-        z-index: 3;
-        padding: 6px 10px;
-        background: #222222;
-        color: #ffffff;
-        font:
-          13px/1.3 Inter,
-          system-ui,
-          sans-serif;
-        white-space: nowrap;
-        border-radius: 3px;
+      /* The list sits just above the field's label */
+      .report > .ask .options {
+        bottom: calc(100% - 90px + 8px);
       }
       .report.detail {
         padding: 20px;
@@ -1300,11 +1213,14 @@
       <div id="map"></div>
       <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="../mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="../home.svg" alt="" width="15" height="15"></a>
       <div class="content">
-        <div class="audience button-group" role="group" aria-label="Audience">
-          <button class="btn to-usace" data-variant="outline" data-size="sm" aria-pressed="false">
-            USACE
-          </button>
-          <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">Emergency Managers</button>
+        <div class="toolbar">
+          <div class="audience button-group" role="group" aria-label="Audience">
+            <button class="btn to-usace" data-variant="outline" data-size="sm" aria-pressed="false">
+              USACE
+            </button>
+            <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true" aria-label="Emergency Managers">EM</button>
+          </div>
+          <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12.7499 15.7502V14.8127C12.7499 13.0794 13.3334 13.3727 14.4329 12.0009C15.0323 11.2526 15.4436 10.3715 15.6324 9.4315C15.8212 8.49148 15.782 7.51991 15.518 6.59817C15.2541 5.67643 14.773 4.83137 14.1153 4.13378C13.4575 3.4362 12.6421 2.90641 11.7375 2.58879C10.8328 2.27117 9.86525 2.17497 8.91577 2.30826C7.96629 2.44155 7.06258 2.80044 6.28034 3.35487C5.49811 3.90929 4.86013 4.64311 4.41986 5.49483C3.97959 6.34656 3.74984 7.2914 3.74987 8.25019C3.74987 8.37519 3.28087 9.25469 2.34287 10.8887C2.28005 11.0029 2.24808 11.1315 2.25009 11.2618C2.2521 11.3921 2.28804 11.5196 2.35436 11.6318C2.42067 11.744 2.51508 11.837 2.62828 11.9016C2.74147 11.9662 2.86954 12.0002 2.99987 12.0002H4.49987V14.2502C4.49987 14.648 4.65791 15.0295 4.93921 15.3108C5.22052 15.5922 5.60205 15.7502 5.99987 15.7502H8.24987" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path class="mind" d="M8.25 8.25C8.25 8.64782 8.40804 9.02936 8.68934 9.31066C8.97064 9.59196 9.35218 9.75 9.75 9.75C10.1478 9.75 10.5294 9.59196 10.8107 9.31066C11.092 9.02936 11.25 8.64782 11.25 8.25C11.25 7.85218 11.092 7.47064 10.8107 7.18934C10.5294 6.90804 10.1478 6.75 9.75 6.75C9.35218 6.75 8.97064 6.90804 8.68934 7.18934C8.40804 7.47064 8.25 7.85218 8.25 8.25Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Ask AidEM agent</button>
         </div>
         <main class="report"></main>
       </div>
@@ -1343,6 +1259,7 @@
       } from "../map/core.js";
       import { legend, tierItem, createPanel, floodControl } from "../map/panel.js";
       import { floodTables, toggleUses } from "../summary.js";
+      import { createAgent } from "../agent/ask.js";
 
       // --- Data: LifeSim per evacuation zone, the cascade analysis (summary,
       // buildings by use, service areas, facilities and their links) and the
@@ -2277,54 +2194,35 @@
         riskRow = null;
         render();
       });
-      // Example prompts (prompts.json) type themselves into the question field:
-      // each stays 5 s, is backspaced and the next one typed. The state lives
-      // here, since render() rebuilds the field.
-      let askText = "";
-      const askField = () => report.querySelector(".ask .field p");
-      const showAsk = (typing) => {
-        const p = askField();
-        if (p) {
-          p.textContent = askText;
-          p.classList.toggle("typing", typing);
+      // The question field (agent/ask.js), made once so it survives render().
+      // An answer that is about a facility or a place shows it on the map.
+      const prompts = await fetch("./prompts.json")
+        .then((r) => r.json())
+        .catch(() => []);
+      const agent = createAgent({
+        prompts,
+        container: document.querySelector(".content"),
+        onAnswer: showAnswer,
+        onClose: () => {
+          if (!app) return;
+          app.selectFacility(null);
+          syncMap(); // the page's own layers and view again
+        },
+      });
+      document.querySelector(".ask-agent").addEventListener("click", agent.open);
+      function showAnswer({ facility, view }) {
+        if (!app) return;
+        // Their names differ from the data's in case
+        const name = facility && [facility, facility.toUpperCase()].find((n) => app.facilityInfo(n));
+        // Not on the notices page, where picking a facility drafts a notice to it
+        if (page !== "plan") {
+          // with the facilities showing, on pages without impacts too
+          if (name) for (const g of ["directImpacts", "indirectImpacts"]) app.setLayer(g, true);
+          app.selectFacility(name || null);
         }
-      };
-      (async function askTyper() {
-        const prompts = await fetch("./prompts.json")
-          .then((r) => r.json())
-          .catch(() => []);
-        if (!prompts.length)
-          prompts.push(
-            "What is the flood impact on Franklin, PA in the first 4 hours?",
-          );
-        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-        for (let i = 0; ; i = (i + 1) % prompts.length) {
-          const next = prompts[i];
-          if (still) {
-            askText = next;
-            showAsk(false);
-          } else {
-            while (askText) {
-              askText = askText.slice(0, -1);
-              showAsk(true);
-              await wait(25);
-            }
-            await wait(400);
-            while (askText.length < next.length) {
-              askText = next.slice(0, askText.length + 1);
-              showAsk(true);
-              await wait(35 + Math.random() * 50);
-            }
-            showAsk(false);
-          }
-          await wait(5000);
-          if (prompts.length === 1) return;
-        }
-      })();
-      const ASK_HTML = `<div class="ask" aria-hidden="true">
-      <span class="label">Ask a question about this event</span>
-      <div class="field"><p></p><span class="btn send" data-variant="secondary" data-size="icon" role="button" aria-disabled="true" data-tip="This feature will be available soon"><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15V1M1 5l4-4 4 4"/></svg></span></div>
-    </div>`;
+        if (name && page === "risk") return; // the timeline row frames it
+        if (view) app.map.flyTo({ ...view, pitch: PITCH, bearing: 0, duration: 1200 });
+      }
       // Pages swipe in from the right when the story or the reader goes deeper (or on to a later
       // page), and from the left when they go back, the overview included.
       let shownPage;
@@ -2332,10 +2230,12 @@
       function render() {
         const s = SECTIONS.find((x) => x.id === page);
         const swipe = shownPage !== undefined && shownPage !== page && !matchMedia("(prefers-reduced-motion: reduce)").matches ? (pageOrder(page) > pageOrder(shownPage) ? 1 : -1) : 0;
-        shownPage = page;
+        const moved = shownPage !== page;
+        shownPage = page; // first, as closing syncs the map
+        if (moved) agent.close();
         report.classList.toggle("detail", !!s);
-        report.innerHTML = (s ? detailHtml(s) : overviewHtml()) + ASK_HTML;
-        showAsk(false);
+        report.innerHTML = s ? detailHtml(s) : overviewHtml();
+        report.append(agent.element);
         report.scrollTop = 0;
         if (page === "risk" && riskRow != null) markRiskRow(riskRow, false);
         syncMap();

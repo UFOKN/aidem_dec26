@@ -6,6 +6,8 @@
   <title>AidEM Flood Tool</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="agent/ask.css">
+  <link rel="stylesheet" href="toolbar.css">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -119,10 +121,6 @@
     /* Calculate cascading impacts, in a facility's details before step 3 */
     .sidebar .calculate { width: 100%; }
 
-    /* No top bar in story 5: the audience toggle sits at the top of the
-       sidebar. On white, the selected side is the dark toolbar colour. */
-    .sidebar .audience { flex: none; display: flex; justify-content: flex-end; padding: 0 var(--sidebar-padding) var(--sidebar-padding); }
-    .sidebar .audience .btn { --segment-bg: var(--toolbar-bg); --segment-text: var(--toolbar-text); }
     body.instant * { transition: none !important; } /* step opened from the URL: tools just there */
     /* Layer panel top right; zoom control moves from top right to the right
        edge of the sidebar. */
@@ -136,15 +134,16 @@
        toolbar. (In story 1 it's on the left, under the story card.) */
     .sidebar {
       position: absolute; top: 0; bottom: 0; right: 0; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column;
-      width: var(--sidebar-width); padding: var(--sidebar-padding) 0;
+      width: var(--sidebar-width); padding: 0;
       background: #ffffff; color: #000000; font: 14px/1.25 Inter, system-ui, sans-serif;
       box-shadow: var(--shadow-md);
       transform: translateX(100%); transition: transform 0.5s ease;
+      overflow-x: clip; /* the agent's window slides in without widening the page */
     }
     body.tools .sidebar { transform: none; }
     /* Vertical scroll only: the full-width section dividers reach into the
        padding on purpose and must not make the sidebar scroll sideways. */
-    .sidebar .scroll, .sidebar .detail { box-sizing: border-box; flex: 1; min-height: 0; padding: 0 var(--sidebar-padding); overflow-y: auto; overflow-x: hidden; }
+    .sidebar .scroll, .sidebar .detail { box-sizing: border-box; flex: 1; min-height: 0; padding: 16px var(--sidebar-padding); overflow-y: auto; overflow-x: hidden; }
     .sidebar .scroll[hidden] { display: none; }
     /* Facility details, over the summary */
     .sidebar .detail .back { margin: 0 0 16px; padding: 0; border: 0; background: none; font: 14px/1.25 Inter, system-ui, sans-serif; color: #555555; cursor: pointer; }
@@ -235,9 +234,12 @@
   <div id="map"></div>
   <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="home.svg" alt="" width="15" height="15"></a>
   <aside class="sidebar">
-    <div class="audience button-group" role="group" aria-label="Audience">
-      <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>
-      <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false">Emergency Managers</button><!-- goes to the EM interface (em/) -->
+    <div class="toolbar">
+      <div class="audience button-group" role="group" aria-label="Audience">
+        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>
+        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false" aria-label="Emergency Managers">EM</button><!-- goes to the EM interface (em/) -->
+      </div>
+      <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12.7499 15.7502V14.8127C12.7499 13.0794 13.3334 13.3727 14.4329 12.0009C15.0323 11.2526 15.4436 10.3715 15.6324 9.4315C15.8212 8.49148 15.782 7.51991 15.518 6.59817C15.2541 5.67643 14.773 4.83137 14.1153 4.13378C13.4575 3.4362 12.6421 2.90641 11.7375 2.58879C10.8328 2.27117 9.86525 2.17497 8.91577 2.30826C7.96629 2.44155 7.06258 2.80044 6.28034 3.35487C5.49811 3.90929 4.86013 4.64311 4.41986 5.49483C3.97959 6.34656 3.74984 7.2914 3.74987 8.25019C3.74987 8.37519 3.28087 9.25469 2.34287 10.8887C2.28005 11.0029 2.24808 11.1315 2.25009 11.2618C2.2521 11.3921 2.28804 11.5196 2.35436 11.6318C2.42067 11.744 2.51508 11.837 2.62828 11.9016C2.74147 11.9662 2.86954 12.0002 2.99987 12.0002H4.49987V14.2502C4.49987 14.648 4.65791 15.0295 4.93921 15.3108C5.22052 15.5922 5.60205 15.7502 5.99987 15.7502H8.24987" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path class="mind" d="M8.25 8.25C8.25 8.64782 8.40804 9.02936 8.68934 9.31066C8.97064 9.59196 9.35218 9.75 9.75 9.75C10.1478 9.75 10.5294 9.59196 10.8107 9.31066C11.092 9.02936 11.25 8.64782 11.25 8.25C11.25 7.85218 11.092 7.47064 10.8107 7.18934C10.5294 6.90804 10.1478 6.75 9.75 6.75C9.35218 6.75 8.97064 6.90804 8.68934 7.18934C8.40804 7.47064 8.25 7.85218 8.25 8.25Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Ask AidEM agent</button>
     </div>
   </aside>
   <div class="card">
