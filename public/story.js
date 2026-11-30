@@ -65,8 +65,8 @@ const FLOOD_SPEED = 0.06;     // simulated hours per second while the flood play
 // Camera calls with their own padding stack on top of the map's padding.
 const NO_PADDING = { top: 0, right: 0, bottom: 0, left: 0 };
 const CARD_PADDING = { top: 20, right: 20, bottom: 20, left: 320 };
-// With the toolbar, sidebar (361px, right) and layer panel (230px, left) showing.
-const TOOLS_PADDING = { top: 70, right: 390, bottom: 30, left: 390 }; // sidebar right; layer panel and card left (story 5)
+// With the toolbar, sidebar (386px, right) and layer panel (230px, left) showing.
+const TOOLS_PADDING = { top: 70, right: 415, bottom: 30, left: 390 }; // sidebar right; layer panel and card left (story 5)
 
 // Impact layers (LAYER_GROUPS in map/core.js): direct (flooded facilities
 // and buildings) from step 2 on, indirect (loss of service) from step 3 on.
@@ -465,9 +465,9 @@ function livesBars(zones) {
   const [a, b] = [tot("LL_D_Min"), tot("LL_D_Amp")];
   return `<div class="lives-bars" role="img" aria-label="Direct life loss: ${n(a)} with 0 to 2 hours of warning, ${n(b)} with 2 to 6 hours">
       <div class="lbl"><span>0\u202F–\u202F2 h warning</span><b>${n(a)}</b></div>
-      <div class="bar" style="width:100%; background:${IMPACT_TIERS[1].color}"></div>
-      <div class="bar second" style="width:${(100 * b) / a}%"></div>
-      <div class="lbl" style="padding-right:${100 - (100 * b) / a}%"><span>2\u202F–\u202F6 h warning</span><b>${n(b)}</b></div>
+      <div class="track"><div class="bar" style="width:100%; background:${IMPACT_TIERS[1].color}"></div></div>
+      <div class="track"><div class="bar second" style="width:${(100 * b) / a}%"></div></div>
+      <div class="lbl"><span>2\u202F–\u202F6 h warning</span><b>${n(b)}</b></div>
     </div>`;
 }
 
@@ -619,7 +619,7 @@ const prev = document.querySelector(".card .prev");
 const next = document.querySelector(".card .next");
 const startOver = document.querySelector(".card .start-over");
 // Minimize: the card shrinks to a "Guided tour" button that opens it again
-document.querySelector(".card .head").addEventListener("click", () => card.classList.add("min")); // the whole header row, as in the EM interface
+document.querySelector(".card .minimize").addEventListener("click", () => card.classList.add("min"));
 document.querySelector(".card .restore").addEventListener("click", () => card.classList.remove("min"));
 let current = -1;
 

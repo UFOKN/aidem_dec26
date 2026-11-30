@@ -57,7 +57,7 @@
       --button-gap: 6px;
       --toolbar-height: 50px;
       --toolbar-padding-x: 16px;
-      --sidebar-width: 361px;
+      --sidebar-width: 386px;
       --sidebar-padding: 16px;
     }
 
@@ -87,7 +87,7 @@
     }
     .card button[hidden] { display: none; }
     /* Subtle separation from the panels and map */
-    .card { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); }
+    .card { box-shadow: var(--shadow-md); }
     /* When the card's text changes it fades in, so the change is noticed */
     .card .enter { animation: card-enter 0.45s ease-out both; }
     @keyframes card-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -98,20 +98,7 @@
     /* The next button pulses gently */
     .card button.next { animation: next-pulse 2.4s ease-in-out infinite; }
     @keyframes next-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-    @media (prefers-reduced-motion: reduce) { .card .enter, .card button.next, .cascade-pill { animation: none; } .card .content.leaving { animation-duration: 1ms; } }
-    /* "Show cascades" pill next to the power plant (steps 3 and 4) */
-    .cascade-pill {
-      /* A shadow and hairline outline, drawn around the clipped arrow shape by the wrapper (a clip-path would cut them off) */
-      filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.9)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45));
-      animation: pill-bounce 1.6s ease-in-out infinite;
-    }
-    .cascade-pill button {
-      /* The left edge is an arrow tip pointing at the facility */
-      display: block; padding: 6px 12px 6px 22px; border: 0; border-radius: 0 999px 999px 0; background: #ffffff; color: #000000; cursor: pointer;
-      clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
-      font: 13px/1.2 Inter, system-ui, sans-serif; white-space: nowrap;
-    }
-    @keyframes pill-bounce { 0%, 100% { translate: 0 0; } 50% { translate: 4px 0; } }
+    @media (prefers-reduced-motion: reduce) { .card .enter, .card button.next { animation: none; } .card .content.leaving { animation-duration: 1ms; } }
     /* Start over: a muted, label-only button (all cards but the first) */
     .card .btn.start-over { color: var(--button-secondary-bg); }
 
@@ -123,10 +110,9 @@
     .card button.restore { display: none; }
     .card button.restore span:first-child { font: var(--card-font-size)/1.25 var(--card-font-family); } /* the serif title, not Basecoat's Inter (Nov 19) */
     /* As in the EM interface: icons in the step title's grey, white on hover; the whole header row minimizes */
-    .card button.minimize svg, .card button.restore .icon { display: block; color: #808080; }
-    .card button.minimize:hover svg, .card button.restore:hover .icon, .card .head:hover button.minimize svg { color: var(--card-text); }
+    .card button.minimize svg, .card button.restore .icon { color: #808080; }
+    .card button.minimize:hover svg, .card button.restore:hover .icon { color: var(--card-text); }
     .card button.restore .icon svg { display: block; }
-    .card .head { cursor: pointer; }
     .card.min { width: auto; }
     .card.min > :not(.restore) { display: none; }
     .card.min button.restore { display: flex; }
@@ -152,7 +138,7 @@
       position: absolute; top: 0; bottom: 0; right: 0; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column;
       width: var(--sidebar-width); padding: var(--sidebar-padding) 0;
       background: #ffffff; color: #000000; font: 14px/1.25 Inter, system-ui, sans-serif;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25); /* like the legend */
+      box-shadow: var(--shadow-md);
       transform: translateX(100%); transition: transform 0.5s ease;
     }
     body.tools .sidebar { transform: none; }
@@ -226,8 +212,10 @@
     .sidebar .lives-bars .lbl { display: flex; justify-content: space-between; box-sizing: border-box; line-height: 18px; }
     .sidebar .lives-bars .lbl span { color: #555555; }
     .sidebar .lives-bars .lbl b { font-weight: 600; font-variant-numeric: tabular-nums; }
-    .sidebar .lives-bars .bar { height: 8px; margin-top: 6px; }
-    .sidebar .lives-bars .bar.second { margin: 13px 0 8px; background: #ae4d1d; }
+    .sidebar .lives-bars .track { height: 8px; margin-top: 6px; background: #eeeeee; }
+    .sidebar .lives-bars .track + .track { margin: 4px 0 6px; }
+    .sidebar .lives-bars .bar { height: 100%; }
+    .sidebar .lives-bars .bar.second { background: #ae4d1d; }
     /* The cascade timeline (hidden for now, SHOW_TIMELINE in story.js) */
     .sidebar .cascade { position: relative; margin: 0; padding: 0; list-style: none; }
     .sidebar .cascade li { position: relative; display: block; padding: 4px 0; cursor: pointer; }
@@ -241,10 +229,6 @@
     .sidebar .cascade li.dam .dot { visibility: hidden; margin-top: 21px; }
     .sidebar .cascade b { position: absolute; border-left: 1px solid #b5b5b5; }
     .sidebar .cascade svg { position: absolute; top: 0; overflow: visible; fill: none; stroke: #b5b5b5; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
-
-    /* Scale bar right of the story card; it comes in with the toolbar */
-    .maplibregl-ctrl-bottom-left .scale-bar { margin-left: calc(var(--card-width) + var(--card-inset) + 16px); opacity: 0; transition: opacity 0.6s; }
-    body.tools .maplibregl-ctrl-bottom-left .scale-bar { opacity: 1; }
   </style>
 </head>
 <body>

@@ -292,39 +292,6 @@ export function facilityName(s) {
 // ---------------------------------------------------------------------------
 // Map
 
-// Scale bar after the Figma design: a black and a white segment with the
-// distances above them, in miles (feet when zoomed in). Measured across the
-// middle of the map, like MapLibre's own ScaleControl.
-class ScaleBar {
-  constructor({ maxWidth = 160 } = {}) {
-    this.maxWidth = maxWidth;
-  }
-  onAdd(map) {
-    this.map = map;
-    this.el = document.createElement("div");
-    this.el.className = "maplibregl-ctrl scale-bar";
-    this.update = () => this.render();
-    map.on("move", this.update);
-    this.render();
-    return this.el;
-  }
-  onRemove() {
-    this.map.off("move", this.update);
-    this.el.remove();
-  }
-  render() {
-    const map = this.map;
-    const y = map.getContainer().clientHeight / 2;
-    const feet = map.unproject([0, y]).distanceTo(map.unproject([this.maxWidth, y])) * 3.28084;
-    const [unit, total] = feet >= 2640 ? ["mi", feet / 5280] : ["ft", feet];
-    const p = 10 ** Math.floor(Math.log10(total));
-    const nice = (total / p >= 5 ? 5 : total / p >= 2 ? 2 : 1) * p;
-    const num = (v) => String(+v.toFixed(2));
-    this.el.style.width = `${Math.round((this.maxWidth * nice) / total)}px`;
-    this.el.innerHTML = `<div class="labels"><span>0</span><span>${num(nice / 2)}</span><span>${num(nice)} ${unit}</span></div><div class="bar"><i></i><i></i></div>`;
-  }
-}
-
 /**
  * @param {object} opts
  * @param {string|HTMLElement} opts.container
@@ -680,7 +647,6 @@ export async function createMap(opts) {
 
   if (controls) {
     map.addControl(new maplibregl.NavigationControl({ showCompass: compass }), "top-right");
-    map.addControl(new ScaleBar(), "bottom-left");
   }
   // Bearing locked: the reader can zoom and pan, the story sets the bearing
   const lockRotation = () => {
@@ -997,6 +963,16 @@ export async function createMap(opts) {
     const status = neutralIndirect && p.tier >= 2 ? "Not flooded" : IMPACT_TIERS[p.tier] ? IMPACT_TIERS[p.tier].label + (t ? ` · ${t}` : "") : "";
     return `<strong>${facilityName(p.name)}</strong>${status ? `<div class="tip-status">${status}</div>` : ""}`;
   };
+  // The selected facility keeps its tooltip, on pages without hover names too
+  const pinned = new maplibregl.Popup({ className: "value-tip", closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 16, anchor: "left" });
+  const syncPinned = () => {
+    const f = impactFacilities.features.find((x) => x.properties.name === selectedFacility);
+    if (!f) return pinned.remove();
+    pinned.setLngLat(f.geometry.coordinates).setHTML(facilityTipHtml(f.properties));
+    if (!pinned.isOpen()) pinned.addTo(map);
+  };
+  app.on("facility", syncPinned);
+  app.on("layer", syncPinned); // the status line follows what the layers show
 
   // --- Pointer ---------------------------------------------------------------
   // One handler per event decides what is under the cursor: a facility wins
@@ -1035,6 +1011,7 @@ export async function createMap(opts) {
     hoverZone(zone?.id ?? null);
     map.getCanvas().style.cursor = (fac && facilityClick) || zone ? "pointer" : "";
     // Tooltip: the facility's name, else the flood value under the cursor
+    if (fac && fac.properties.name === selectedFacility) return tooltip.remove(); // pinned already
     if (fac && facilityNames) return tooltip.setLngLat(fac.geometry.coordinates).setHTML(facilityTipHtml(fac.properties)).addTo(map);
     const format = tooltips && TOOLTIPS[floodId];
     if (!format) return tooltip.remove();

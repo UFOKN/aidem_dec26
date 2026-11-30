@@ -11,7 +11,7 @@
   font: 13px/1.4 Inter, system-ui, sans-serif; color: var(--panel-text);
   padding: 10px 12px;
   background: color-mix(in srgb, var(--panel-bg) 95%, transparent); border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  box-shadow: var(--shadow-sm);
 }
 .layer-panel h2 { margin: 0 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--panel-muted); }
 :is(.layer-panel, .flood-control) h2.layer-title { margin: 0 0 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #000000; }
@@ -39,7 +39,7 @@
 .legend .scale .ticks span:last-child { transform: translateX(-30%); }
 /* Impact tiers: stacked blocks with a 7 px bar in the tier colour (tierLegend in panel.js; story 4's map legend too) */
 .tier-legend { display: flex; flex-direction: column; gap: 1px; margin-top: 10px; }
-.tier-item { display: flex; flex-direction: column; gap: 4px; padding: 10px; border-left: 7px solid var(--bar); font: 14px/1.25 Inter, system-ui, sans-serif; }
+.tier-item { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-left: 7px solid var(--bar); font: 14px/1.25 Inter, system-ui, sans-serif; }
 .tier-item[hidden] { display: none; }
 .tier-item strong { font-weight: 700; color: #000000; }
 .tier-item span { color: #555555; }

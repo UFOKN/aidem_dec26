@@ -34,17 +34,6 @@ body { font: 13px/1.4 Inter, system-ui, sans-serif; color: #222; }
 }
 .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib, .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib a { color: rgba(0, 0, 0, 0.65); }
 
-/* Scale bar (ScaleBar in core.js) */
-.scale-bar { margin: 0 0 10px 14px; font: 10px/12px system-ui, sans-serif; color: #222; }
-.scale-bar .labels { position: relative; height: 12px; margin-bottom: 4px; }
-.scale-bar .labels span { position: absolute; transform: translateX(-50%); white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
-.scale-bar .labels span:nth-child(1) { left: 0; }
-.scale-bar .labels span:nth-child(2) { left: 50%; }
-.scale-bar .labels span:nth-child(3) { left: 100%; }
-.scale-bar .bar { display: flex; height: 4px; }
-.scale-bar .bar i { flex: 1; background: #222; }
-.scale-bar .bar i + i { background: #fff; }
-
 /* Cascade links of the selected facility (drawLinks in core.js): SVG over
    the map canvas, so the 3D buildings don't cover them. */
 .cascade-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
@@ -53,3 +42,35 @@ body { font: 13px/1.4 Inter, system-ui, sans-serif; color: #222; }
 .cascade-links .line { stroke: #000000; stroke-width: 1.5; }
 .cascade-links .head { fill: #000000; stroke: #ffffff; stroke-width: 1.2; paint-order: stroke; }
 .value-tip .tip-status { margin-top: 2px; color: #555; font-size: 12px; }
+
+/* "Show cascades" pill next to the power plant (steps 3 and 4) */
+.cascade-pill {
+  /* A shadow and hairline outline, drawn around the clipped arrow shape by the wrapper (a clip-path would cut them off) */
+  filter: drop-shadow(0 0 0.6px rgba(0, 0, 0, 0.7)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.18));
+  animation: pill-bounce 1.6s ease-in-out infinite;
+}
+.cascade-pill button {
+  /* The left edge is an arrow tip pointing at the facility */
+  display: block; padding: 6px 12px 6px 22px; border: 0; border-radius: 0 999px 999px 0; background: #ffffff; color: #000000; cursor: pointer;
+  clip-path: polygon(12px 0, 100% 0, 100% 100%, 12px 100%, 0 50%);
+  font: 13px/1.2 Inter, system-ui, sans-serif; white-space: nowrap;
+}
+@keyframes pill-bounce { 0%, 100% { translate: 0 0; } 50% { translate: 4px 0; } }
+@media (prefers-reduced-motion: reduce) { .cascade-pill { animation: none; } }
+
+/* Elevation. sm: small things on the map; md: panels and cards; lg: what opens
+   over them */
+:root {
+  --shadow-sm: 0 0 0 1px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.08), 0 4px 10px rgba(0, 0, 0, 0.08), 0 12px 28px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.08), 0 8px 20px rgba(0, 0, 0, 0.1), 0 24px 56px rgba(0, 0, 0, 0.18);
+}
+.maplibregl-map .maplibregl-ctrl-group, .zone-popup .maplibregl-popup-content, .value-tip .maplibregl-popup-content { box-shadow: var(--shadow-sm); }
+
+/* Minimized story card: the whole card opens it, only the icon takes the hover */
+.card.min { padding: 0; }
+.card.min button.restore.btn { gap: 12px; margin: 0; height: 52px; padding: 0 14px 0 20px; border-radius: 0; }
+.card.min button.restore.btn:hover { background: transparent; }
+.card button.restore .icon { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
+.card button.restore:hover .icon { background: rgba(255, 255, 255, 0.14); }
+

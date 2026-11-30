@@ -13,7 +13,7 @@ import { IMPACT_TIERS, FACILITY_ICONS, impactClock, facilityName } from "./core.
 const ICON = 10; // facility circle radius (20 px, as story 4's timeline)
 const DOT = 5; // people dot radius
 const INDENT = 26; // px per step of the cascade (story 4's timeline)
-const MAX_W = 329; // the sidebar's content width: longer entries wrap
+const MAX_W = 354; // the sidebar's content width: longer entries wrap
 const ROW = 40; // px from one single-line entry to the next
 const TIME = 18; // px for the time line above an entry
 const ARROW = "#b5b5b5";
@@ -63,15 +63,16 @@ export function cascadeGraphSvg(info, lookup) {
     }
   };
   expand(self, info);
-  // Layout, top to bottom. Text wraps at word breaks (Inter 16 is ~8.4 px a
-  // character, 14 ~7.4 px).
-  const size = (e) => (e.people ? 14 : 16), cw = (e) => (e.people ? 7.4 : 8.4), lh = (e) => (e.people ? 20 : 22);
+  // Layout, top to bottom, across the sidebar's width. Text wraps at word breaks.
+  const size = (e) => (e.people ? 14 : 16), lh = (e) => (e.people ? 20 : 22);
+  const ink = document.createElement("canvas").getContext("2d");
   const r = (e) => (e.people ? DOT : ICON);
   const textX = (e) => r(e) + (e.people ? 6 : 8); // 6 px after a dot, 8 after an icon (2 px more room)
-  const wrap = (text, px, w) => {
-    const max = Math.max(8, Math.floor(px / w)), lines = [];
+  const wrap = (text, max, px) => {
+    ink.font = `${px}px Inter, system-ui, sans-serif`;
+    const lines = [];
     for (const word of text.split(" ")) {
-      if (lines.length && (lines[lines.length - 1] + " " + word).length <= max) lines[lines.length - 1] += " " + word;
+      if (lines.length && ink.measureText(`${lines[lines.length - 1]} ${word}`).width <= max) lines[lines.length - 1] += " " + word;
       else lines.push(word);
     }
     return lines;
@@ -84,7 +85,7 @@ export function cascadeGraphSvg(info, lookup) {
     if (t) lastTime = t;
     y += e.time ? TIME : 0;
     e.x = x; e.y = y;
-    e.lines = wrap(e.text, MAX_W - x - textX(e), cw(e));
+    e.lines = wrap(e.text, MAX_W - x - textX(e) - 4, size(e));
     y += ROW + (e.lines.length - 1) * lh(e);
     nodes.push(e);
   };
@@ -95,7 +96,7 @@ export function cascadeGraphSvg(info, lookup) {
     for (const k of e.kids) { arrows.push([e, k]); tree(k, x + INDENT); }
   };
   tree(self, atDepth(chain.get(info.name).depth));
-  const width = Math.ceil(Math.max(...nodes.map((e) => e.x + textX(e) + Math.max(...e.lines.map((l) => l.length * cw(e)))))) + 4;
+  const width = MAX_W;
   const top = -ICON - 2;
   const height = y - ROW + ICON + 4 - top;
   // Elbow arrows: from below the cause's circle, a rounded corner, an open head
