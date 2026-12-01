@@ -1269,6 +1269,8 @@
     </style>
   </head>
   <body>
+    <div id="loading" role="status" aria-label="Loading"><img src="../mark.svg" alt="" width="42" height="42">AidEM<span aria-hidden="true">Loading …</span></div>
+    <script>setTimeout(() => document.getElementById("loading")?.remove(), 20000); // should a script fail</script>
     <div class="split">
       <div id="map"></div>
       <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="../mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="../home.svg" alt="" width="15" height="15"></a>
@@ -1320,6 +1322,7 @@
       import { legend, tierItem, createPanel, floodControl } from "../map/panel.js";
       import { floodTables, toggleUses } from "../summary.js";
       import { createAgent } from "../agent/ask.js";
+      import { reveal } from "../loading.js";
 
       // --- Data: LifeSim per evacuation zone, the cascade analysis (summary,
       // buildings by use, service areas, facilities and their links) and the
@@ -2520,6 +2523,7 @@
         placeLegend();
       });
       syncMap();
+      reveal(app.map);
 
       // A facility picked in the risk timeline: zoom to it, the facilities it depends on
       // or takes out and the areas they serve, and grow its cascade arrows (as

@@ -6,6 +6,7 @@ import { createMap, loadData, BREACH_HOURS, IMPACT_TIERS, ZONES, impactClock, fa
 import { createPanel } from "./map/panel.js";
 import { cascadeGraphSvg } from "./map/cascade-graph.js";
 import { createAgent } from "./agent/ask.js";
+import { reveal } from "./loading.js";
 import { floodTables, toggleUses } from "./summary.js";
 
 // Opening view on the South Fork Dam (from the explorer's URL
@@ -707,3 +708,4 @@ next.addEventListener("click", () => {
 });
 document.querySelector('.audience [aria-pressed="false"]').addEventListener("click", () => fadeTo(EM_INTERFACE));
 go((parseInt(location.hash.slice(1), 10) || 1) - 1);
+reveal(app.map);
