@@ -13,7 +13,6 @@ import { IMPACT_TIERS, FACILITY_ICONS, impactClock, facilityName } from "./core.
 const ICON = 10; // facility circle radius (20 px, as story 4's timeline)
 const DOT = 5; // people dot radius
 const INDENT = 26; // px per step of the cascade (story 4's timeline)
-const MAX_W = 354; // the sidebar's content width: longer entries wrap
 const ROW = 40; // px from one single-line entry to the next
 const TIME = 18; // px for the time line above an entry
 const ARROW = "#b5b5b5";
@@ -33,6 +32,9 @@ export function glyph(type) {
  * lookup: name => facilityInfo, for the facilities it links to.
  */
 export function cascadeGraphSvg(info, lookup) {
+  const PAD = 4; // either side of the rows, inside their highlight
+  const FULL = (document.querySelector(".sidebar")?.clientWidth || 406) - 32; // the sidebar's content width
+  const MAX_W = FULL - 2 * PAD; // longer entries wrap
   // Entries: a facility ("X floods", "X loses electric power") or the people it serves
   const fac = (p, what, h) => ({ name: p.name, tier: p.tier, text: `${facilityName(p.name)} ${what ?? (p.tier === 1 ? "floods" : `loses ${p.services}`)}`, type: p.type, h: h ?? p.impact_h, kids: [] });
   const ppl = (p, h) => p.area && { name: p.name, tier: Math.min(3, p.tier + 1), people: true, text: `${n(p.area.pop_day)} people lose ${p.area.service}`, h, kids: [] };
@@ -64,7 +66,7 @@ export function cascadeGraphSvg(info, lookup) {
   };
   expand(self, info);
   // Layout, top to bottom, across the sidebar's width. Text wraps at word breaks.
-  const size = (e) => (e.people ? 14 : 16), lh = (e) => (e.people ? 20 : 22);
+  const size = (e) => (e.people ? 12 : 14), lh = (e) => (e.people ? 17 : 20);
   const ink = document.createElement("canvas").getContext("2d");
   const r = (e) => (e.people ? DOT : ICON);
   const textX = (e) => r(e) + (e.people ? 6 : 8); // 6 px after a dot, 8 after an icon (2 px more room)
@@ -96,7 +98,6 @@ export function cascadeGraphSvg(info, lookup) {
     for (const k of e.kids) { arrows.push([e, k]); tree(k, x + INDENT); }
   };
   tree(self, atDepth(chain.get(info.name).depth));
-  const width = MAX_W;
   const top = -ICON - 2;
   const height = y - ROW + ICON + 4 - top;
   // Elbow arrows: from below the cause's circle, a rounded corner, an open head
@@ -111,7 +112,7 @@ export function cascadeGraphSvg(info, lookup) {
   // data-facility on a full-width band behind the row (for hover) and on the row
   const band = (e) => {
     const y0 = e.y - (e.time ? TIME : 0) - ROW / 2, y1 = e.y + (e.lines.length - 1) * lh(e) + ROW / 2; // bands meet, so a facility and its people read as one
-    return `<rect class="cg-band" data-facility="${esc(e.name)}" x="0" y="${y0}" width="${width}" height="${y1 - y0}"/>`;
+    return `<rect class="cg-band" data-facility="${esc(e.name)}" x="${-PAD}" y="${y0}" width="${FULL}" height="${y1 - y0}"/>`;
   };
   const node = (e) => {
     const t = IMPACT_TIERS[e.tier], x = textX(e);
@@ -120,11 +121,11 @@ export function cascadeGraphSvg(info, lookup) {
       : `<circle r="${ICON}" fill="${t.color}"${t.stroke ? ` stroke="${t.stroke}"` : ""}/><g transform="translate(${-ICON} ${-ICON}) scale(${(2 * ICON) / 24})">${glyph(e.type)}</g>`;
     return `<g class="cg-row" data-facility="${esc(e.name)}" transform="translate(${e.x} ${e.y})">
       ${mark}
-      ${e.time ? `<text x="${x}" y="${-ICON - 6}" font-size="13" fill="#555">${e.time}</text>` : ""}
+      ${e.time ? `<text x="${x}" y="${-ICON - 6}" font-size="12" fill="#555">${e.time}</text>` : ""}
       <text x="${x}" y="${e.people ? 5 : 6}" font-size="${size(e)}" fill="${e.people ? "#666" : "#000"}">${e.lines.map((l, i) => `<tspan x="${x}" dy="${i ? lh(e) : 0}">${esc(l)}</tspan>`).join("")}</text>
     </g>`;
   };
-  return `<svg class="cascade-graph" width="${width}" height="${height}" viewBox="0 ${top} ${width} ${height}" role="img" aria-label="Cascade around ${esc(facilityName(info.name))}" font-family="Inter, system-ui, sans-serif">
+  return `<svg class="cascade-graph" width="${FULL}" height="${height}" viewBox="${-PAD} ${top} ${FULL} ${height}" role="img" aria-label="Cascade around ${esc(facilityName(info.name))}" font-family="Inter, system-ui, sans-serif">
     <g fill="transparent">${nodes.map(band).join("")}</g>
     <g fill="none" stroke="${ARROW}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${arrows.map(arrow).join("")}</g>
     ${nodes.map(node).join("")}

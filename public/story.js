@@ -8,6 +8,7 @@ import { cascadeGraphSvg } from "./map/cascade-graph.js";
 import { createAgent } from "./agent/ask.js";
 import { reveal } from "./loading.js";
 import { floodTables, toggleUses } from "./summary.js";
+import { storyCard } from "./story-card.js";
 
 // Opening view on the South Fork Dam (from the explorer's URL
 // #16.72/40.348515/-78.774338/176.3/60: zoom/lat/lng/bearing/pitch).
@@ -67,8 +68,8 @@ const FLOOD_SPEED = 0.06;     // simulated hours per second while the flood play
 // Camera calls with their own padding stack on top of the map's padding.
 const NO_PADDING = { top: 0, right: 0, bottom: 0, left: 0 };
 const CARD_PADDING = { top: 20, right: 20, bottom: 20, left: 320 };
-// With the toolbar, sidebar (386px, right) and layer panel (230px, left) showing.
-const TOOLS_PADDING = { top: 70, right: 415, bottom: 30, left: 390 }; // sidebar right; layer panel and card left (story 5)
+// With the toolbar, sidebar (406px, right) and layer panel (230px, left) showing.
+const TOOLS_PADDING = { top: 70, right: matchMedia("(max-width: 1199.98px)").matches ? 410 : 435, bottom: 30, left: 390 }; // sidebar right; layer panel and card left (story 5)
 
 // Impact layers (LAYER_GROUPS in map/core.js): direct (flooded facilities
 // and buildings) from step 2 on, indirect (loss of service) from step 3 on.
@@ -138,7 +139,11 @@ const steps = [
       showImpacts({ direct: true, indirect: false });
       app.selectFacility(null);
       app.setCascades(false); // a selected facility shows no cascade before step 3
-      if (!content.querySelector(".result")) content.insertAdjacentHTML("beforeend", this.result.replace("<p>", '<p class="result enter">'));
+      if (!content.querySelector(".result"))
+        cardUi.change(() => {
+          content.querySelector("p").classList.add("note");
+          content.insertAdjacentHTML("beforeend", this.result.replace("<p>", '<p class="result">'));
+        });
       showTools(slide); // toolbar and layer panel with the time slider
       moveCamera({ ...JOHNSTOWN, padding: NO_PADDING }, fly);
     },
@@ -188,7 +193,7 @@ const steps = [
     title: "Collaboration",
     html: `
       <p>Successful evacuations require collaboration between USACE and emergency managers on the ground</p>
-      <p>Share report with the County Emergency Manager.</p>`,
+      <p>Share this report with the County Emergency Manager.</p>`,
     next: "Share report →", // on to the EM interface (story 4)
     show(opts) {
       steps[2].show(opts);
@@ -432,14 +437,14 @@ function facilityHtml(p) {
   const tier = IMPACT_TIERS[p.tier];
   const when = impactClock(p.impact_h);
   const inLinks = p.links.filter((l) => l.to === p.name), outLinks = p.links.filter((l) => l.from === p.name);
-  const status = p.tier === 1 ? `Flooded, ${p.depth_ft} ft deep` : `Loses ${p.services}`;
+  const status = p.tier === 1 ? `Flooded (${p.depth_ft} ft)` : `Loses ${p.services}`;
   return `<div class="detail">
-    <button class="back">← Summary</button>
+    <button class="btn back" data-variant="ghost" data-size="sm">← Summary</button>
     <section>
-      <h2><i style="background:${tier.color}"></i>${facilityName(p.name)}</h2>
-      <p class="type">${p.type}</p>
+      <h2>${facilityName(p.name)}</h2>
       <table>
-        <tr><td>Impact</td><td>${status}</td></tr>
+        <tr><td>Facility</td><td>${p.type}</td></tr>
+        <tr><td>Impact</td><td><i style="background:${tier.color}"></i>${status}</td></tr>
         <tr><td>Time of impact</td><td>${when ?? "no time"}</td></tr>
       </table>
     </section>
@@ -485,7 +490,7 @@ function livesBars(zones) {
   const [a, b] = [tot("LL_D_Min"), tot("LL_D_Amp")];
   return `<div class="lives-bars" role="img" aria-label="Direct life loss: ${n(a)} with 0 to 2 hours of warning, ${n(b)} with 2 to 6 hours">
       <div class="lbl"><span>0\u202F–\u202F2 h warning</span><b>${n(a)}</b></div>
-      <div class="track"><div class="bar" style="width:100%; background:${IMPACT_TIERS[1].color}"></div></div>
+      <div class="track"><div class="bar" style="width:100%"></div></div>
       <div class="track"><div class="bar second" style="width:${(100 * b) / a}%"></div></div>
       <div class="lbl"><span>2\u202F–\u202F6 h warning</span><b>${n(b)}</b></div>
     </div>`;
@@ -591,7 +596,7 @@ function allImpactsHtml(pending = false) {
       ${body(structureRows, `<tr class="total"><td>Total</td><td data-value="${n(tiers.reduce((a, t) => a + t.count, 0))}">${n(sum("count"))}</td></tr>`)}
     </table>
     ${addRow}
-    <p class="note">Each building is counted once</p>
+    <p class="note">Each building is counted once.</p>
     ${SHOW_TIMELINE ? `<h3>Cascade timeline</h3>
     <ol class="cascade">${events.map(li).join("")}</ol>` : ""}
   </section>`;
@@ -638,32 +643,8 @@ const content = document.querySelector(".card .content");
 const prev = document.querySelector(".card .prev");
 const next = document.querySelector(".card .next");
 const startOver = document.querySelector(".card .start-over");
-// Minimize: the card shrinks to a "Guided tour" button that opens it again
-document.querySelector(".card .minimize").addEventListener("click", () => card.classList.add("min"));
-document.querySelector(".card .restore").addEventListener("click", () => card.classList.remove("min"));
+const cardUi = storyCard(card);
 let current = -1;
-
-// New card text, written like an agent would: the old text slides out
-// the top of the card, then the new paragraphs appear one after another.
-const PARAGRAPH_DELAY = 350; // ms between paragraphs
-function setCardText(html) {
-  const old = content.hasChildNodes() && content.cloneNode(true);
-  if (old) {
-    const card = content.parentElement;
-    old.classList.add("leaving");
-    old.removeAttribute("aria-live"); // the old text isn't read again on its way out
-    old.setAttribute("aria-hidden", "true");
-    for (const el of old.querySelectorAll(".enter")) { el.classList.remove("enter"); el.style.animationDelay = ""; } // already shown
-    Object.assign(old.style, { top: `${content.offsetTop}px`, left: `${content.offsetLeft}px`, width: `${content.offsetWidth}px` });
-    card.append(old);
-    old.addEventListener("animationend", () => old.remove(), { once: true });
-  }
-  content.innerHTML = html;
-  [...content.children].forEach((el, i) => {
-    el.classList.add("enter");
-    el.style.animationDelay = `${(old ? 200 : 0) + i * PARAGRAPH_DELAY}ms`;
-  });
-}
 
 // During step 2's animation the next button becomes a skip button.
 let skip = null;
@@ -685,12 +666,14 @@ function go(i) {
   app.pause();
   if (panel) setTransition(false);
   const step = steps[i];
-  setCardText(step.html);
-  document.querySelector(".card .step").textContent = step.title;
-  document.querySelector(".card .head").hidden = i === 0;
-  next.textContent = step.next;
-  prev.hidden = i === 0;
-  startOver.hidden = i === 0;
+  cardUi.change(() => {
+    content.innerHTML = step.html;
+    document.querySelector(".card .step").textContent = step.title;
+    document.querySelector(".card .head").hidden = i === 0;
+    next.textContent = step.next;
+    prev.hidden = i === 0;
+    startOver.hidden = i < 2; // not on the first two steps
+  });
   syncIndirect();
   history.replaceState(null, "", `#${i + 1}`);
   if (from === 0 && i === 1) playFlood();

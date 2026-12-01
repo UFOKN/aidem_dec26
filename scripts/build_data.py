@@ -99,13 +99,11 @@ DAM_CREST_WIDTH = 9.0        # crest road
 DAM_SLOPE_UP = 3.0           # horizontal : vertical, riprap
 DAM_SLOPE_DOWN = 2.5         # grassed
 DAM_CELL = 2.5               # m, slices of the wall along the crest
-# Spillway at the NE end, as sketched: a lip along the shore, and a curved
-# translucent shape falling away from it downhill, like the water pouring
-# over the dam in the 1889 painting. Depth and height follow an arc along the
-# lip, tapering to its ends.
+# Spillway at the NE end: one level block along the shore, DAM_SPILLWAY_DEPTH
+# wide downhill from the lip. It ends where the hillside rises past its top.
 DAM_SPILLWAY_LIP = [(-78.7734202, 40.3493357), (-78.7731162, 40.3493356)]
-DAM_SPILLWAY_DEPTH = 10.0    # m, largest bulge downhill from the lip
-DAM_SPILLWAY_HEIGHT = 4.0    # m above ground, at the middle
+DAM_SPILLWAY_DEPTH = 10.0    # m, downhill from the lip
+DAM_SPILLWAY_TOP = 494.0     # m above sea level, about 2.7 m over the ground at its middle
 
 # Margin around the county domain for domain.json's paddedBbox (no longer
 # used for extracts or pan limits), as a fraction of its width/height.
@@ -681,8 +679,8 @@ def build_dam() -> None:
         cell(s0, s0 + DAM_CELL, -half, half,
              {"kind": "body", "base": 0, "height": round(max(h, 0), 2), "fbase": 0, "fheight": round(max(fh, 0), 2)})
 
-    # Spillway: slices along the lip, each reaching DAM_SPILLWAY_DEPTH * arc
-    # downhill (north, the downstream side) and standing that high above ground.
+    # Spillway: one block, sliced along the lip like the wall so its top stays
+    # level; each slice stands as high as its own ground needs.
     (la, pa), (lb, pb) = DAM_SPILLWAY_LIP
     lip0 = np.array([(la - lon0) * mx, (pa - lat0) * my])
     lip1 = np.array([(lb - lon0) * mx, (pb - lat0) * my])
@@ -691,14 +689,14 @@ def build_dam() -> None:
     downhill = -up  # downstream side of the dam axis
     def en(v):
         return (round(lon0 + v[0] / mx, 7), round(lat0 + v[1] / my, 7))
+    out = downhill * DAM_SPILLWAY_DEPTH
     n = int(lip_len // 1.0)
     for i in range(n):
-        t0, t1 = i / n, (i + 1) / n
-        arc = np.sin(np.pi * (t0 + t1) / 2)
-        p0, p1 = lip0 + along_lip * lip_len * t0, lip0 + along_lip * lip_len * t1
-        out = downhill * DAM_SPILLWAY_DEPTH * arc
+        p0, p1 = lip0 + along_lip * lip_len * i / n, lip0 + along_lip * lip_len * (i + 1) / n
+        h = round(DAM_SPILLWAY_TOP - terrain(*en((p0 + p1) / 2 + out / 2)), 2)
+        if h < 0.3:
+            continue  # the hillside is above the block here
         ring = [en(p0), en(p1), en(p1 + out), en(p0 + out), en(p0)]
-        h = round(0.3 + DAM_SPILLWAY_HEIGHT * arc, 2)
         features.append({"type": "Feature", "properties": {"kind": "spill", "base": 0, "height": h, "fbase": 0, "fheight": h},
                          "geometry": {"type": "Polygon", "coordinates": [ring]}})
 

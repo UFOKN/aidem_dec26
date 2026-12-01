@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AidEM Flood Tool</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="brand.css">
   <link rel="stylesheet" href="agent/ask.css">
   <link rel="stylesheet" href="toolbar.css">
@@ -17,6 +18,7 @@
   <script src="fade.js"></script>
   <link rel="stylesheet" href="map/core.css">
   <link rel="stylesheet" href="map/panel.css">
+  <link rel="stylesheet" href="story-card.css">
   <style>
     /* The USACE journey (story 5 in Figma), at the site root: began as a copy of
        story 1 (since removed) with the sidebar on the right and the layer panel
@@ -31,102 +33,32 @@
       --button-bg: #ffffff;
       --button-text: #000000;
       --button-secondary-bg: #808080;
-      --toolbar-bg: #27313d; /* slate (Figma: Colour options, Slate) */
-      --toolbar-text: #ffffff;
-      --toolbar-muted-text: rgba(255, 255, 255, 0.7);
-      --audience-bg: #ffffff;
-      --audience-off-bg: #cfd7e0;
-      --audience-text: #000000;
-      --accent: #4a5d70;
-      --accent-text: #ffffff;
-      /* layer panel flood toggle (panel.css) */
-      --segment-bg: var(--accent);
-      --segment-text: var(--accent-text);
-      --segment-off-bg: var(--audience-off-bg);
-      --segment-off-text: var(--audience-text);
-      --segment-off-opacity: 1;
+
       --card-width: 360px;
-      --card-padding: 20px;
+      --card-padding: 16px;
       --card-gap: 20px;
-      --card-inset: 10px;
-      --card-paragraph-gap: 22px;
+      --card-inset: 16px;
+      --card-paragraph-gap: 16px;
       --card-font-family: "Source Serif 4", Georgia, serif;
-      --card-font-size: 19px;
-      --card-small-font-size: 17px;
-      --button-font-size: 13px;
-      --button-padding-x: 8px;
-      --button-padding-y: 8px;
+      --card-font-size: var(--fs-18);
+      --card-small-font-size: var(--fs-16);
+
       --button-gap: 6px;
-      --toolbar-height: 50px;
-      --toolbar-padding-x: 16px;
-      --sidebar-width: 386px;
+
+      --sidebar-width: 406px;
       --sidebar-padding: 16px;
     }
 
-    /* Wireframe: black story card bottom-left, as in Figma (AidEM, Section 1). */
-    .card {
-      position: absolute; left: var(--card-inset); bottom: var(--card-inset); z-index: 3; /* above map controls */
-      width: var(--card-width); box-sizing: border-box; padding: var(--card-padding);
-      display: flex; flex-direction: column; gap: var(--card-gap); align-items: flex-start;
-      background: var(--card-bg); color: var(--card-text);
-      font: var(--card-font-size)/1.3 var(--card-font-family);
-    }
-    .card .content { display: flex; flex-direction: column; gap: var(--card-paragraph-gap); }
-    .card img { width: 100%; aspect-ratio: 300 / 221; object-fit: cover; display: block; }
-    .card p { margin: 0; }
-    .card p.note { font-size: var(--card-small-font-size); color: var(--card-muted-text); }
-    /* Image credit, small, right under the image */
-    .card p.credit a { color: inherit; text-decoration: inherit; font: inherit; }
-    .card p.credit { margin-top: calc(-1 * var(--card-paragraph-gap) + 6px); font: 12px/1.3 Inter, system-ui, sans-serif; color: var(--card-muted-text); }
-    .card nav { display: flex; flex-wrap: wrap; gap: var(--button-gap); }
-    .card nav > * { white-space: nowrap; }
-    /* Buttons: Basecoat's .btn (vendor/basecoat-button.css), in the card's colours. The
-       minimize and restore buttons below keep their own styling. */
-    .card .btn {
-      --color-primary: var(--button-bg); --color-primary-foreground: var(--button-text);
-      --color-secondary: var(--button-secondary-bg); --color-secondary-foreground: #ffffff; --secondary: var(--button-secondary-bg);
-      --color-muted: rgba(255, 255, 255, 0.14); --color-foreground: var(--card-text); --color-ring: #ffffff;
-    }
-    .card button[hidden] { display: none; }
-    /* Subtle separation from the panels and map */
-    .card { box-shadow: var(--shadow-md); }
-    /* When the card's text changes it fades in, so the change is noticed */
-    .card .enter { animation: card-enter 0.45s ease-out both; }
-    @keyframes card-enter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-    /* The previous text slides out the top of the card (setCardText in story.js) */
-    .card { overflow: hidden; }
-    .card .content.leaving { position: absolute; margin: 0; pointer-events: none; animation: card-leave 0.4s ease-in both; }
-    @keyframes card-leave { to { opacity: 0; transform: translateY(-60px); } }
-    /* The next button pulses gently */
-    .card button.next { animation: next-pulse 2.4s ease-in-out infinite; }
-    @keyframes next-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
-    @media (prefers-reduced-motion: reduce) { .card .enter, .card button.next { animation: none; } .card .content.leaving { animation-duration: 1ms; } }
-    /* Start over: a muted, label-only button (all cards but the first) */
-    .card .btn.start-over { color: var(--button-secondary-bg); }
-
-    /* Step heading with a minimize button; minimized, the card is a single
-       "Guided tour +" button (Figma: card 436:1607, minimized 436:1600). */
-    .card .head { display: flex; align-items: center; gap: 20px; width: 100%; }
-    .card .head[hidden] { display: none; } /* no heading or minimize in the first step (Figma comment, Nov 18) */
-    .card .head .step { flex: 1; margin: 0; font: 13px/normal Inter, system-ui, sans-serif; color: #808080; text-transform: uppercase; }
-    .card button.restore { display: none; }
-    .card button.restore span:first-child { font: var(--card-font-size)/1.25 var(--card-font-family); } /* the serif title, not Basecoat's Inter (Nov 19) */
-    /* As in the EM interface: icons in the step title's grey, white on hover; the whole header row minimizes */
-    .card button.minimize svg, .card button.restore .icon { color: #808080; }
-    .card button.minimize:hover svg, .card button.restore:hover .icon { color: var(--card-text); }
-    .card button.restore .icon svg { display: block; }
-    .card.min { width: auto; }
-    .card.min > :not(.restore) { display: none; }
-    .card.min button.restore { display: flex; }
     /* Calculate cascading impacts, in a facility's details before step 3 */
     .sidebar .calculate { width: 100%; }
 
+    @media (max-width: 1199.98px) { :root { --sidebar-width: 381px; } }
     body.instant * { transition: none !important; } /* step opened from the URL: tools just there */
     /* Layer panel top right; zoom control moves from top right to the right
        edge of the sidebar. */
-    .layer-panel { top: 52px; left: 10px; /* 10 px under the logo */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+    .layer-panel { top: 58px; left: 16px; /* 10 px under the logo */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
     body.tools .layer-panel, .layer-panel.early { opacity: 1; pointer-events: auto; }
-    body.tools .maplibregl-ctrl-top-right { top: 10px; right: calc(var(--sidebar-width) + 14px); left: auto; }
+    body.tools .maplibregl-ctrl-top-right { right: var(--sidebar-width); left: auto; }
     /* Attribution left of the sidebar */
     body.tools .maplibregl-ctrl-bottom-right { right: var(--sidebar-width); }
 
@@ -135,8 +67,8 @@
     .sidebar {
       position: absolute; top: 0; bottom: 0; right: 0; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column;
       width: var(--sidebar-width); padding: 0;
-      background: #ffffff; color: #000000; font: 14px/1.25 Inter, system-ui, sans-serif;
-      box-shadow: var(--shadow-md);
+      background: #ffffff; color: #000000; font: var(--fs-14)/1.25 Inter, system-ui, sans-serif;
+      box-shadow: 0 0 0 1px var(--line-button), var(--shadow-md); /* a 1 px edge */
       transform: translateX(100%); transition: transform 0.5s ease;
       overflow-x: clip; /* the agent's window slides in without widening the page */
     }
@@ -146,83 +78,81 @@
     .sidebar .scroll, .sidebar .detail { box-sizing: border-box; flex: 1; min-height: 0; padding: 16px var(--sidebar-padding); overflow-y: auto; overflow-x: hidden; }
     .sidebar .scroll[hidden] { display: none; }
     /* Facility details, over the summary */
-    .sidebar .detail .back { margin: 0 0 16px; padding: 0; border: 0; background: none; font: 14px/1.25 Inter, system-ui, sans-serif; color: #555555; cursor: pointer; }
-    .sidebar .detail h2 i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; vertical-align: 1px; }
-    .sidebar .detail .type { margin: -10px 0 12px; color: #555555; }
-    .sidebar h3 { margin: 20px 0 8px; font-size: 15px; font-weight: 600; }
+    .sidebar h3 { margin: 20px 0 8px; font-size: var(--fs-14); font-weight: 500; }
     .sidebar h2 + h3 { margin-top: 0; }
-    .sidebar h3 + .type { margin-top: -4px; }
+    .sidebar .all-impacts h3:not(h2 + h3) { margin-top: 28px; }
+    .sidebar .indirect .lives-bars .lbl span, .sidebar .indirect td:first-child { color: var(--text); }
     .sidebar .detail td:last-child { padding-left: 12px; }
     .sidebar .detail .cascade-graph { display: block; flex: none; margin: 4px 0 8px; overflow: visible; } /* natural size: text never scales */
     .cascade-graph [data-facility] { cursor: pointer; }
     .cascade-graph .cg-band.hover { fill: #f5f5f5; }
-    .sidebar .note { margin: 8px 0 0; font-size: 12px; color: #888888; }
+    .sidebar .note { margin: 8px 0 0; font-size: var(--fs-12); color: var(--text-3); }
     /* Sections split by full-width dividers */
-    .sidebar section + section { margin: 16px calc(-1 * var(--sidebar-padding)) 0; padding: 16px var(--sidebar-padding) 0; border-top: 1px solid #cccccc; }
-    .sidebar h2 { margin: 0 0 16px; font-size: 20px; font-weight: 600; }
+    .sidebar section + section { margin: 16px calc(-1 * var(--sidebar-padding)) 0; padding: 16px var(--sidebar-padding) 0; border-top: 1px solid var(--line); }
+    .sidebar h2 { margin: 0 0 16px; font-size: var(--fs-16); font-weight: 600; }
     .sidebar table + table { margin-top: 8px; }
     /* Tables with column heads: label column, then two right-aligned columns */
     .sidebar table.cols th:not(:first-child), .sidebar table.cols td:not(:first-child) { width: 100px; }
-    .sidebar td i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+    .sidebar td i { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-s); margin-right: 6px; vertical-align: -1px; }
     .sidebar table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
     .sidebar td, .sidebar th { padding: 2px 0; text-align: right; font-weight: normal; vertical-align: top; }
-    .sidebar td:first-child, .sidebar th:first-child { text-align: left; color: #555555; }
-    .sidebar thead th { font-size: 12px; color: #888888; }
-    .sidebar .na { color: #888888; }
+    .sidebar td:first-child, .sidebar th:first-child { text-align: left; color: var(--text-2); }
+    .sidebar thead th { font-size: var(--fs-12); color: var(--text-3); }
+    .sidebar .na { color: var(--text-3); }
     /* Rows that open sub-rows (buildings by use) */
-    .sidebar .expand { width: 14px; margin: 0 4px 0 -2px; padding: 0; border: 0; background: none; color: #555555; font: inherit; line-height: 1; cursor: pointer; }
+    .sidebar .expand { width: 14px; margin: 0 4px 0 -2px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; line-height: 1; cursor: pointer; }
     .sidebar .expand::before { content: ""; display: inline-block; width: 12px; height: 12px; vertical-align: -1px; background: currentColor; -webkit-mask: var(--chevron-right) center / contain no-repeat; mask: var(--chevron-right) center / contain no-repeat; transition: transform 0.15s ease; }
     .sidebar .expand[aria-expanded="true"]::before { transform: rotate(90deg); }
     .sidebar .expand.after { margin: 0 0 0 4px; }
     .sidebar .nowrap { white-space: nowrap; }
     /* All impacts: row dividers as in story 4 */
-    .sidebar .all-impacts td { padding: 7px 0; border-top: 1px solid #e3e3e3; }
-    .sidebar .all-impacts tr.use td { padding: 5px 0; border-top-color: #f0f0f0; }
-    .sidebar .all-impacts tr.use td:first-child { padding-left: 18px; }
+    .sidebar .all-impacts td { padding: 7px 4px; border-top: 1px solid var(--line-table); }
+    .sidebar .all-impacts tr.use td { padding: 5px 4px; border-top-color: var(--line-table-sub); }
+    .sidebar .all-impacts tr.use td:first-child { padding-left: 22px; }
     .sidebar .all-impacts tr.total td { font-weight: 600; color: #000000; }
     /* Tier labels hang past their swatch, so a wrapped line starts under the text */
-    .sidebar .all-impacts td:has(> i) { padding-left: 18px; text-indent: -18px; }
+    .sidebar .all-impacts td:has(> i) { padding-left: 22px; text-indent: -18px; }
     .sidebar .all-impacts td:has(> i) :is(i, .expand) { text-indent: 0; }
     /* Tier rows above their sub rows: black labels; sub rows smaller and grey */
     .sidebar .all-impacts tr:not(.use) td:first-child { color: #000000; }
-    .sidebar .all-impacts tr.use td { font-size: 14px; color: #777777; }
+    .sidebar .all-impacts tr.use td { font-size: var(--fs-14); color: var(--text-3); }
     /* Step 2: "+ Calculate cascading impacts" below each table, like an add-row button;
        the rows it brings in fade in */
-    .sidebar .all-impacts .add-row { display: block; width: 100%; margin: 0; padding: 7px 0 7px 18px; border: 0; border-top: 1px solid #e3e3e3; background: none; color: #555555; font: 14px/1.2 Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
-    .sidebar .all-impacts .add-row:hover { color: #000000; background: #f5f5f5; }
+    .sidebar .all-impacts .add-row { display: block; width: 100%; margin: 0; padding: 7px 4px 7px 22px; border: 0; border-top: 1px solid var(--line-table); background: none; color: var(--text-2); font: var(--fs-14)/1.2 Inter, system-ui, sans-serif; text-align: left; cursor: pointer; font-weight: 500; }
+    .sidebar .all-impacts .add-row:hover { color: #000000; background: var(--surface); }
     /* A slight pulse so the link stands out */
     .sidebar .all-impacts .add-row { animation: add-row-pulse 2.4s ease-in-out infinite; }
     .sidebar .all-impacts .add-row:hover { animation: none; }
-    @keyframes add-row-pulse { 0%, 100% { background-color: transparent; color: #555555; } 50% { background-color: #f0f2f5; color: #000000; } }
+    @keyframes add-row-pulse { 0%, 100% { background-color: transparent; color: var(--text-2); } 50% { background-color: #f0f2f5; color: #000000; } }
     @media (prefers-reduced-motion: reduce) { .sidebar .all-impacts .add-row { animation: none; } }
     .sidebar .all-impacts tr.appearing td { animation: row-in 0.4s ease both; }
     @keyframes row-in { from { opacity: 0; } }
-    .sidebar .all-impacts .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid #dddddd; border-top-color: #555555; border-radius: 50%; animation: calc-spin 0.8s linear infinite; vertical-align: -2px; }
+    .sidebar .all-impacts .spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: #555555; border-radius: 50%; animation: calc-spin 0.8s linear infinite; vertical-align: -2px; }
     @keyframes calc-spin { to { transform: rotate(360deg); } }
     .sidebar .all-impacts tr[data-tier]:not(.use) { cursor: pointer; }
-    .sidebar .all-impacts tr[data-tier]:not(.use):hover td { background: #f5f5f5; }
-    .sidebar .all-impacts tr.use .facility-icon { width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px; color: #888888; } /* after the label, as in story 4 */
-    .sidebar .all-impacts tr.total td:first-child { padding-left: 18px; } /* in line with the labels, past the swatch */
-    .sidebar tr.use td:first-child { padding-left: 38px; }
-    .sidebar tr.use td { color: #555555; }
+    .sidebar .all-impacts tr[data-tier]:not(.use):hover td { background: var(--surface); }
+    .sidebar .all-impacts tr.use .facility-icon { width: 11px; height: 11px; margin-left: 6px; vertical-align: -1px; color: var(--line-control); } /* after the label, as in story 4 */
+    .sidebar .all-impacts tr.total td:first-child { padding-left: 22px; } /* in line with the labels, past the swatch */
+    .sidebar tr.use td:first-child { padding-left: 42px; }
+    .sidebar tr.use td { color: var(--text-2); }
     .sidebar tr.use[hidden] { display: none; }
     /* Lives at risk: two bars on one scale; labels above the first, below the second */
     .sidebar .lives-bars + table { margin-top: 16px; }
     .sidebar .lives-bars .lbl { display: flex; justify-content: space-between; box-sizing: border-box; line-height: 18px; }
-    .sidebar .lives-bars .lbl span { color: #555555; }
+    .sidebar .lives-bars .lbl span { color: var(--text-2); }
     .sidebar .lives-bars .lbl b { font-weight: 600; font-variant-numeric: tabular-nums; }
-    .sidebar .lives-bars .track { height: 8px; margin-top: 6px; background: #eeeeee; }
+    .sidebar .lives-bars .track { height: 8px; margin-top: 6px; background: #e0e0e0; border-radius: var(--radius-s); }
     .sidebar .lives-bars .track + .track { margin: 4px 0 6px; }
-    .sidebar .lives-bars .bar { height: 100%; }
-    .sidebar .lives-bars .bar.second { background: #ae4d1d; }
+    .sidebar .lives-bars .bar { height: 100%; border-radius: var(--radius-s); background: var(--life-loss); }
+    .sidebar .lives-bars .bar.second { background: var(--life-loss-2); }
     /* The cascade timeline (hidden for now, SHOW_TIMELINE in story.js) */
     .sidebar .cascade { position: relative; margin: 0; padding: 0; list-style: none; }
     .sidebar .cascade li { position: relative; display: block; padding: 4px 0; cursor: pointer; }
-    .sidebar .cascade li:hover { background: #f5f5f5; }
-    .sidebar .cascade time { display: block; font-size: 12px; line-height: 16px; color: #777777; font-variant-numeric: tabular-nums; }
+    .sidebar .cascade li:hover { background: var(--surface); }
+    .sidebar .cascade time { display: block; font-size: var(--fs-12); line-height: 16px; color: var(--text-3); font-variant-numeric: tabular-nums; }
     .sidebar .cascade li > span { display: flex; align-items: flex-start; gap: 6px; line-height: 18px; }
     .sidebar .cascade .dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; }
-    .sidebar .cascade small { display: block; font-size: 12px; color: #777777; }
+    .sidebar .cascade small { display: block; font-size: var(--fs-12); color: var(--text-3); }
     .sidebar .cascade li.dam { cursor: default; }
     .sidebar .cascade li.dam:hover { background: none; }
     .sidebar .cascade li.dam .dot { visibility: hidden; margin-top: 21px; }
@@ -233,17 +163,6 @@
 <body>
   <div id="loading" role="status" aria-label="Loading"><img src="mark.svg" alt="" width="42" height="42">AidEM<span aria-hidden="true">Loading …</span></div>
   <script>setTimeout(() => document.getElementById("loading")?.remove(), 20000); // should a script fail</script>
-  <div id="map"></div>
-  <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="home.svg" alt="" width="15" height="15"></a>
-  <aside class="sidebar">
-    <div class="toolbar">
-      <div class="audience button-group" role="group" aria-label="Audience">
-        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>
-        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false" aria-label="Emergency Managers">EM</button><!-- goes to the EM interface (em/) -->
-      </div>
-      <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12.7499 15.7502V14.8127C12.7499 13.0794 13.3334 13.3727 14.4329 12.0009C15.0323 11.2526 15.4436 10.3715 15.6324 9.4315C15.8212 8.49148 15.782 7.51991 15.518 6.59817C15.2541 5.67643 14.773 4.83137 14.1153 4.13378C13.4575 3.4362 12.6421 2.90641 11.7375 2.58879C10.8328 2.27117 9.86525 2.17497 8.91577 2.30826C7.96629 2.44155 7.06258 2.80044 6.28034 3.35487C5.49811 3.90929 4.86013 4.64311 4.41986 5.49483C3.97959 6.34656 3.74984 7.2914 3.74987 8.25019C3.74987 8.37519 3.28087 9.25469 2.34287 10.8887C2.28005 11.0029 2.24808 11.1315 2.25009 11.2618C2.2521 11.3921 2.28804 11.5196 2.35436 11.6318C2.42067 11.744 2.51508 11.837 2.62828 11.9016C2.74147 11.9662 2.86954 12.0002 2.99987 12.0002H4.49987V14.2502C4.49987 14.648 4.65791 15.0295 4.93921 15.3108C5.22052 15.5922 5.60205 15.7502 5.99987 15.7502H8.24987" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path class="mind" d="M8.25 8.25C8.25 8.64782 8.40804 9.02936 8.68934 9.31066C8.97064 9.59196 9.35218 9.75 9.75 9.75C10.1478 9.75 10.5294 9.59196 10.8107 9.31066C11.092 9.02936 11.25 8.64782 11.25 8.25C11.25 7.85218 11.092 7.47064 10.8107 7.18934C10.5294 6.90804 10.1478 6.75 9.75 6.75C9.35218 6.75 8.97064 6.90804 8.68934 7.18934C8.40804 7.47064 8.25 7.85218 8.25 8.25Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Ask AidEM agent</button>
-    </div>
-  </aside>
   <div class="card">
     <div class="head"><p class="step"></p><button class="btn minimize" data-variant="ghost" data-size="icon-sm" aria-label="Minimize the guided tour" title="Minimize"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-4v-4" /><path d="M20 4l-6 6" /><path d="M6 14h4v4" /><path d="M10 14l-6 6" /></svg></button></div>
     <div class="content" aria-live="polite"></div>
@@ -254,6 +173,18 @@
     </nav>
     <button class="btn restore" data-variant="ghost" data-size="sm" aria-label="Show the guided tour" title="Show the guided tour"><span>Guided tour</span><span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4l4 0l0 4" /><path d="M14 10l6 -6" /><path d="M8 20l-4 0l0 -4" /><path d="M4 20l6 -6" /></svg></span></button>
   </div>
+  <div id="map"></div>
+  <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="home.svg" alt="" width="15" height="15"></a>
+  <main class="sidebar">
+    <h1 class="sr-only">AidEM Flood Tool</h1>
+    <div class="toolbar">
+      <div class="audience button-group" role="group" aria-label="Audience">
+        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>
+        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false" aria-label="Emergency Managers">EM</button><!-- goes to the EM interface (em/) -->
+      </div>
+      <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6.75H12M6 9.75H8.625M7.4955 14.853L6 15.75V13.5H4.5C3.90326 13.5 3.33097 13.2629 2.90901 12.841C2.48705 12.419 2.25 11.8467 2.25 11.25V5.25C2.25 4.65326 2.48705 4.08097 2.90901 3.65901C3.33097 3.23705 3.90326 3 4.5 3H13.5C14.0967 3 14.669 3.23705 15.091 3.65901C15.5129 4.08097 15.75 4.65326 15.75 5.25V8.25M10.5 15.75V12.75C10.5 12.3522 10.658 11.9706 10.9393 11.6893C11.2206 11.408 11.6022 11.25 12 11.25C12.3978 11.25 12.7794 11.408 13.0607 11.6893C13.342 11.9706 13.5 12.3522 13.5 12.75V15.75M10.5 14.25H13.5"/><path d="M15.75 11.25V15.75"/></svg>Ask AidEM agent</button>
+    </div>
+  </main>
   <script type="module" src="story.js"></script>
 </body>
 </html>

@@ -3,11 +3,11 @@
     removed (flat). To go back: git checkout pre-basecoat -- public */
 
 :where(.field > select, select.select, .field > textarea, .textarea) {
-  --color-input: #bbbbbb;
-  --color-muted-foreground: #888888;
-  --color-primary: var(--accent, #4a5d70);
-  --color-primary-foreground: var(--accent-text, #ffffff);
-  --color-ring: #4a5d70;
+  --color-input: var(--line-control);
+  --color-muted-foreground: var(--text-3);
+  --color-primary: var(--brand);
+  --color-primary-foreground: #ffffff;
+  --color-ring: var(--brand);
   --color-destructive: oklch(0.577 0.245 27.325);
   --radius-md: calc(0.625rem - 2px);
   --spacing: 0.25rem;

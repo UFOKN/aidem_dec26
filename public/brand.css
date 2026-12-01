@@ -2,8 +2,8 @@
    website; the home icon shows on hover and keyboard focus. */
 .brand {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 16px;
+  left: 16px;
   z-index: 3;
   display: flex;
   align-items: center;

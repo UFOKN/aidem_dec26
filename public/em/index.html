@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>AidEM Flood Tool · Emergency Managers</title>
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../tokens.css" />
     <link rel="stylesheet" href="../brand.css" />
     <link rel="stylesheet" href="../agent/ask.css" />
     <link rel="stylesheet" href="../toolbar.css" />
@@ -16,8 +17,11 @@
       href="https://cdn.jsdelivr.net/npm/maplibre-gl@6.15.0/dist/maplibre-gl.css"
     />
     <script src="../fade.js"></script>
+    <script src="../vendor/basecoat.min.js" defer></script>
+    <script src="../vendor/basecoat-select.min.js" defer></script>
     <link rel="stylesheet" href="../map/core.css" />
     <link rel="stylesheet" href="../map/panel.css" />
+    <link rel="stylesheet" href="../story-card.css" />
     <link rel="stylesheet" href="../vendor/basecoat-button.css" />
     <link rel="stylesheet" href="../vendor/basecoat-form.css" />
     <link
@@ -32,27 +36,20 @@
       :root {
         --card-bg: #000000;
         --card-text: #ffffff;
+        --card-muted-text: #bdbdbd;
         --button-bg: #ffffff;
         --button-text: #000000;
         --button-secondary-bg: #808080;
-        --toolbar-bg: #27313d;
-        --toolbar-text: #ffffff;
-        --toolbar-muted-text: rgba(255, 255, 255, 0.7);
-        --audience-bg: #ffffff;
-        --audience-off-bg: #cfd7e0;
-        --audience-text: #000000;
-        --accent: #4a5d70;
-        --accent-text: #ffffff;
-        --card-width: 340px;
-        --card-padding: 20px;
+
+        --card-width: 360px;
+        --card-padding: 16px;
         --card-gap: 20px;
         --card-inset: 16px;
         --card-font-family: "Source Serif 4", Georgia, serif;
-        --card-font-size: 19px;
-        --card-paragraph-gap: 22px;
-        --button-font-size: 13px;
-        --button-padding-x: 8px;
-        --button-padding-y: 8px;
+        --card-font-size: var(--fs-18);
+        --card-paragraph-gap: 16px;
+        --card-small-font-size: var(--fs-16);
+
         --button-gap: 6px;
       }
       html,
@@ -66,31 +63,31 @@
         background: #ffffff;
         color: #000000;
         font:
-          16px/1.5 Inter,
+          var(--fs-16)/1.5 Inter,
           system-ui,
           sans-serif;
       }
 
-      /* Split: map left, report right, 100px narrower than half and at most 700px; the report scrolls on its own */
+      /* Split: map left, report right, 100px narrower than half and at most 550px; the report scrolls on its own */
       .split {
         position: relative;
         flex: 1;
         min-height: 0;
         display: grid;
-        grid-template-columns: 1fr min(700px, calc(50% - 100px));
+        grid-template-columns: 1fr min(550px, calc(50% - 100px));
       }
       #map {
         position: relative;
         min-height: 0;
       }
-      .content {
+      .split > .content {
         display: flex;
         flex-direction: column;
         min-height: 0;
         overflow-x: clip; /* a page swipes in from the side (render) */
         position: relative; /* the agent's window covers it */
         z-index: 3; /* its shadow over the map, as the USACE sidebar's */
-        box-shadow: var(--shadow-md);
+        box-shadow: 0 0 0 1px var(--line-button), var(--shadow-md); /* a 1 px edge */
       }
       .report {
         flex: 1;
@@ -99,6 +96,18 @@
         padding: 32px 16px 16px;
         display: flex;
         flex-direction: column;
+        font-size: var(--fs-16);
+      }
+      /* The report's, the agent's and the notice composer's type, 1 px under the scale (the report's column is narrow) */
+      .report,
+      .agent,
+      .notice-modal {
+        --fs-12: 11px;
+        --fs-14: 13px;
+        --fs-16: 15px;
+        --fs-18: 17px;
+        --fs-20: 19px;
+        --fs-24: 23px;
       }
       .report > * {
         flex-shrink: 0;
@@ -112,29 +121,32 @@
         margin-top: auto;
         padding-top: 90px; /* 40 px gap and 50 px more (annotation) */
       }
+      .report > .ask .label {
+        font-size: 14px; /* a step over the report's 13 px */
+      }
       /* The list sits just above the field's label */
       .report > .ask .options {
         bottom: calc(100% - 90px + 8px);
       }
       .report.detail {
-        padding: 20px;
+        padding: 0 20px 20px;
       }
 
       .report .shared {
         margin: 0;
-        font-size: 14px;
-        color: #555555;
+        font-size: 14px; /* a step over the report's 13 px */
+        color: var(--text-2);
       }
       .report h1 {
         margin: 0;
         padding: 8px 0;
-        font-size: 30px;
-        font-weight: 700;
+        font-size: var(--fs-24);
+        font-weight: 600;
         line-height: 39px;
       }
       .report .lead {
         margin: 20px 0 0;
-        font-size: 18px;
+        font-size: var(--fs-18);
         line-height: 27px;
       }
       .report .lead + .lead {
@@ -143,8 +155,8 @@
       .report .group h2 {
         margin: 0;
         padding: 10px 0;
-        font-size: 18px;
-        font-weight: 700;
+        font-size: var(--fs-20);
+        font-weight: 600;
         line-height: 39px;
       }
       /* Overview rows that open a subpage (→) */
@@ -153,10 +165,10 @@
         align-items: center;
         gap: 8px;
         padding: 16px 0;
-        border-bottom: 1px solid #cccccc;
+        border-bottom: 1px solid var(--line);
         color: inherit;
         text-decoration: none;
-        font-size: 20px;
+        font-size: var(--fs-24);
         line-height: 39px;
       }
       .report .heading .label {
@@ -173,7 +185,7 @@
         line-height: 39px;
       }
       .report .heading .sign svg {
-        color: #999999;
+        color: var(--text-3);
         display: block;
         margin: auto;
       }
@@ -182,7 +194,7 @@
       }
       .report .heading.disabled {
         position: relative;
-        color: #aaaaaa;
+        color: var(--text-3);
         cursor: not-allowed;
       }
       .report .heading.disabled:hover::after {
@@ -194,7 +206,7 @@
         padding: 6px 10px;
         background: #222222;
         color: #ffffff;
-        font-size: 13px;
+        font-size: 12px;
         line-height: 1.3;
         white-space: nowrap;
         border-radius: 3px;
@@ -206,7 +218,7 @@
       /* Left-aligned at rest; on hover the row slides in, so the text keeps off the edge of the band */
       .report a.heading:hover {
         padding-inline: 12px;
-        background: #f5f5f5;
+        background: var(--surface);
       }
       /* Subpage header (Figma: Frame 814): the way back above a bold title.
          It stays at the top while the page scrolls. */
@@ -215,27 +227,34 @@
         top: 0;
         z-index: 3;
         background: #ffffff;
-        box-shadow: 0 -20px 0 #ffffff; /* covers the page's top padding above it */
-        border-bottom: 1px solid #e3e3e3;
+        border-bottom: 1px solid var(--line);
       }
-      /* A ghost button (Basecoat's), its label in line with the page's text */
+      /* The way back sits left of the title */
+      .report .page-head {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        box-sizing: border-box;
+        height: 72px; /* as an overview row */
+      }
       .report .page-head .btn.back {
-        display: inline-flex;
+        flex: none;
+        width: 32px;
         height: 32px;
-        margin: 0 0 4px -10px;
-        padding: 0 10px;
-        font: 500 14px/18px Inter, system-ui, sans-serif;
-        color: #000000;
-        text-decoration: none;
+        padding: 0;
+        margin: 0 0 0 -8px; /* the arrow lines up with the page's left edge */
+        color: var(--text-2);
+        cursor: pointer;
       }
       .report .page-head .btn.back[data-variant="ghost"]:hover {
-        background: #f0f0f0;
+        background: var(--surface);
+        color: #000000;
       }
       .report .page-head h1 {
         margin: 0;
         padding: 8px 0;
-        font-size: 30px;
-        font-weight: 700;
+        font-size: var(--fs-24);
+        font-weight: 600;
         line-height: 39px;
       }
 
@@ -243,7 +262,7 @@
        story 3's tables (16 px rows with dividers, 12 px grey column heads) */
       .facts {
         font:
-          16px/1.5 Inter,
+          var(--fs-16)/1.5 Inter,
           system-ui,
           sans-serif;
       }
@@ -256,16 +275,16 @@
         margin-top: 24px;
       }
       .facts th {
-        padding: 4px 0;
-        font-size: 12px;
+        padding: 4px 4px;
+        font-size: var(--fs-12);
         font-weight: 400;
-        color: #888888;
+        color: var(--text-3);
         text-align: left;
         vertical-align: bottom;
       }
       .facts td {
-        padding: 6px 0;
-        border-top: 1px solid #e3e3e3;
+        padding: 6px 4px;
+        border-top: 1px solid var(--line-table);
         vertical-align: top;
       }
       .facts :is(td, th):not(:first-child) {
@@ -286,10 +305,10 @@
       }
       /* Subheadings; their zone cells keep the column hover unbroken */
       .facts table.zone-columns tr.subhead td {
-        padding: 24px 8px 4px 0;
+        padding: 24px 8px 4px 4px;
         border-top: 0;
-        font-size: 12px;
-        color: #888888;
+        font-size: var(--fs-12);
+        color: var(--text-3);
       }
       .facts table.zone-columns tr.subhead:first-child td,
       .facts table.zone-columns thead + tbody tr.subhead:first-child td {
@@ -297,7 +316,7 @@
       }
       .facts table.zone-columns th {
         color: #000000;
-        font-size: 14px;
+        font-size: var(--fs-14);
         font-weight: 600;
       }
       /* A zone's column selects it on the map, and a zone clicked on the map
@@ -321,21 +340,21 @@
         display: inline-block;
         width: 12px;
         height: 12px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
         margin-right: 6px;
         vertical-align: -1px;
       }
       .facts .sub td:first-child {
-        padding-left: 16px;
+        padding-left: 20px;
       }
       .facts .na {
-        color: #888888;
+        color: var(--text-3);
       }
       .facts td i {
         display: inline-block;
         width: 12px;
         height: 12px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
         margin-right: 8px;
         vertical-align: -1px;
       }
@@ -345,7 +364,7 @@
         padding: 0;
         border: 0;
         background: none;
-        color: #555555;
+        color: var(--text-2);
         font: inherit;
         line-height: 1;
         cursor: pointer;
@@ -365,12 +384,12 @@
         transform: rotate(90deg);
       }
       .facts tr.use td {
-        border-top-color: #f0f0f0;
-        color: #555555;
-        font-size: 15px;
+        border-top-color: var(--line-table-sub);
+        color: var(--text-2);
+        font-size: var(--fs-14);
       }
       .facts tr.use td:first-child {
-        padding-left: 40px;
+        padding-left: 44px;
       }
       .facts tr.use[hidden] {
         display: none;
@@ -378,7 +397,7 @@
       /* Which facilities are affected? (as on story 3's impacts page) */
       .report h4 {
         margin: 24px 0 8px;
-        font-size: 16px;
+        font-size: var(--fs-16);
         font-weight: 600;
       }
       /* Risk overview: who is affected (one bar, one row per tier), when, and lives at risk */
@@ -404,7 +423,7 @@
         width: 100%;
         height: auto;
         padding: 12px;
-        border-radius: 8px;
+        border-radius: var(--radius-l);
         border-color: transparent;
         background-color: rgba(var(--tint), 0.14);
         color: inherit;
@@ -424,32 +443,40 @@
       .btn.flood-layer[data-flood="arrival_first"] {
         --tint: 158, 202, 225;
         --edge-a: 1;
+        --pressed-a: 0.6; /* the palest tint needs more to read as selected */
       }
       .btn.flood-layer[data-variant]:hover {
         background-color: rgba(var(--tint), 0.2);
       }
-      /* Tinted at rest, no outline; the active card has the stronger tint and an
-         outline in a darker shade of it */
+      /* Tinted at rest, no outline; the active card has the stronger tint */
       .btn.flood-layer[data-variant][aria-pressed="true"] {
         border-color: transparent;
-        outline: 2px solid rgba(var(--tint), var(--edge-a));
-        outline-offset: -2px;
-        background-color: rgba(var(--tint), 0.3);
+        background-color: rgba(var(--tint), var(--pressed-a, 0.3));
         color: inherit;
         cursor: default;
       }
-      .flood-layer h3 {
+      .flood-layer .question {
         margin: 0 0 4px;
-        font-size: 16px;
+        font-size: var(--fs-16);
+        display: block;
+        font-weight: 600;
       }
-      .flood-layer p {
+      .flood-layer .look {
+        display: block;
         margin: 0;
-        font-size: 16px;
+        font-size: var(--fs-16);
         line-height: 22px;
-        color: #555555;
+        color: var(--text-2);
       }
       /* Headings inside a subpage keep 40 px above them and none below (annotation); the cards' own h3 and a first heading excepted */
-      .report.detail h3:not(.flood-layer h3):not(:first-child) {
+      .report.detail h3 {
+        font-size: var(--fs-20);
+      }
+      .report.detail .notice-zone h3 {
+        font-size: var(--fs-18);
+        font-weight: 500;
+      }
+      .report.detail h3:not(:first-child) {
         margin-top: 30px;
         margin-bottom: 0;
         padding: 10px 0;
@@ -465,26 +492,64 @@
         display: block;
         height: 100%;
       }
+      /* Direct life loss as two bars on one scale, as the USACE sidebar's, at this page's type sizes */
+      .risk .lives-bars + table {
+        margin-top: 16px;
+      }
+      /* The indirect row has no rule above it and no padding */
+      .risk .lives-bars + table td {
+        padding: 0 4px;
+        border-top: 0;
+      }
+      .risk .lives-bars .lbl {
+        display: flex;
+        justify-content: space-between;
+        line-height: 24px;
+      }
+      .risk .lives-bars .lbl span {
+        color: var(--text-2);
+      }
+      .risk .lives-bars .lbl b {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      .risk .lives-bars .track {
+        height: 8px;
+        margin-top: 6px;
+        background: #e0e0e0;
+        border-radius: var(--radius-s);
+      }
+      .risk .lives-bars .track + .track {
+        margin: 4px 0 6px;
+      }
+      .risk .lives-bars .bar {
+        height: 100%;
+        border-radius: var(--radius-s);
+        background: var(--life-loss);
+      }
+      .risk .lives-bars .bar.second {
+        background: var(--life-loss-2);
+      }
       .risk .tiers {
         width: 100%;
         border-collapse: collapse;
         font-variant-numeric: tabular-nums;
       }
       .risk .tiers th {
-        padding: 4px 0;
-        font-size: 12px;
+        padding: 4px 4px;
+        font-size: var(--fs-12);
         font-weight: 400;
-        color: #888888;
+        color: var(--text-3);
         text-align: left;
       }
       .risk .tiers td {
-        padding: 8px 0;
-        border-top: 1px solid #e3e3e3;
+        padding: 8px 4px;
+        border-top: 1px solid var(--line-table);
         vertical-align: top;
       }
       .risk .tiers :is(td, th):nth-child(n + 2) {
         text-align: right;
-        width: 120px;
+        width: 80px;
       }
       /* Total in bold black, its label in line with the tier labels */
       .risk .tiers tr.total td {
@@ -492,16 +557,16 @@
         font-weight: 600;
       }
       .risk .tiers tr.total td:first-child {
-        padding-left: 20px;
+        padding-left: 24px;
       }
       .risk .tiers td.none {
-        color: #bbbbbb;
+        color: var(--text-3);
       }
       .risk .tiers i {
         display: inline-block;
         width: 12px;
         height: 12px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
         margin-right: 8px;
         vertical-align: -1px;
       }
@@ -510,7 +575,7 @@
         cursor: pointer;
       }
       .risk .tiers tr.opens:hover td {
-        background: #f5f5f5;
+        background: var(--surface);
       }
       .risk .tiers .expand {
         width: 14px;
@@ -518,7 +583,7 @@
         padding: 0;
         border: 0;
         background: none;
-        color: #555555;
+        color: var(--text-2);
         font: inherit;
         line-height: 1;
         cursor: pointer;
@@ -539,7 +604,7 @@
       }
       /* A wrapped label starts under its text, past the swatch */
       .risk .tiers td:has(> i) {
-        padding-left: 20px;
+        padding-left: 24px;
         text-indent: -20px;
       }
       .risk .tiers td:has(> i) > * {
@@ -548,20 +613,20 @@
       .risk .tiers .how {
         display: block;
         margin: 2px 0 0;
-        font-size: 13px;
-        color: #777777;
+        font-size: var(--fs-14);
+        color: var(--text-3);
       }
       .risk .tiers .nowrap {
         white-space: nowrap;
       }
       .risk .tiers tr.use td {
-        padding: 6px 0;
-        border-top-color: #f0f0f0;
-        color: #555555;
-        font-size: 14px;
+        padding: 6px 4px;
+        border-top-color: var(--line-table-sub);
+        color: var(--text-2);
+        font-size: var(--fs-14);
       }
       .risk .tiers tr.use td:first-child {
-        padding-left: 20px;
+        padding-left: 24px;
       }
       .risk .tiers tr.use[hidden] {
         display: none;
@@ -570,7 +635,7 @@
         width: 11px;
         height: 11px;
         margin-left: 6px;
-        color: #888888;
+        color: var(--line-control);
       }
       .risk .when {
         margin: 0;
@@ -584,8 +649,8 @@
         display: grid;
         grid-template-columns: 76px 1fr;
         gap: 12px;
-        padding: 8px 0;
-        border-top: 1px solid #e3e3e3;
+        padding: 8px 4px;
+        border-top: 1px solid var(--line-table);
       }
       /* A logical row (a facility and the people it leaves without a service) has 2 px more padding
          above and below it; between a facility and its people line the spacing stays */
@@ -596,11 +661,15 @@
       .risk .when li:not(.people):not(:has(+ li.people)) {
         padding-bottom: 10px;
       }
+      /* The tree's lines are placed from the row's edge: past its padding too */
+      .risk .when li > :is(b, svg) {
+        margin-left: 4px;
+      }
       .risk .when time {
         font-variant-numeric: tabular-nums;
-        font-size: 14px;
+        font-size: var(--fs-14);
         line-height: 24px;
-        color: #555555;
+        color: var(--text-2);
       }
       .risk .when i {
         display: inline-block;
@@ -622,7 +691,7 @@
           :hover + li.people,
           :has(+ li.people:hover)
         ) {
-        background: #f5f5f5;
+        background: var(--surface);
       }
       .risk .when li.faded > :is(time, span),
       .risk .when .faded:is(b, svg) {
@@ -633,7 +702,7 @@
         transition: opacity 0.2s;
       }
       .risk .when li[aria-selected="true"] {
-        background: #ebebeb;
+        background: var(--surface-hover);
       }
       /* Bell, right of a selected facility row's first line */
       .risk .when .notify {
@@ -645,15 +714,15 @@
         height: 28px;
         padding: 0;
         border: 0;
-        border-radius: 4px;
+        border-radius: var(--radius-m);
         background: none;
-        color: #333333;
+        color: var(--text);
         cursor: pointer;
         align-items: center;
         justify-content: center;
       }
       .risk .when .notify:hover {
-        background: #d9d9d9;
+        background: var(--line);
       }
       .risk .when li[aria-selected="true"] .notify {
         display: flex;
@@ -664,6 +733,7 @@
       .risk .when li > span {
         display: flex;
         align-items: flex-start;
+        line-height: 24px; /* the tree's lines are placed for it (guides) */
       }
       .risk .when i {
         flex: none;
@@ -684,9 +754,9 @@
         border-top-color: transparent;
       } /* reads as part of its facility's row */
       .risk .when li.people > span > span {
-        font-size: 14px;
+        font-size: var(--fs-14);
         line-height: 24px;
-        color: #666666;
+        color: var(--text-2);
       }
       .risk .when b.g {
         position: absolute;
@@ -704,9 +774,9 @@
       }
       .risk .note {
         margin: 16px 0 0;
-        font-size: 13px;
+        font-size: var(--fs-14);
         line-height: 19px;
-        color: #777777;
+        color: var(--text-3);
       }
       .report h3 + h4 {
         margin-top: 8px;
@@ -716,24 +786,24 @@
       .flood-control,
       .map-legend {
         position: absolute;
-        left: 10px;
-        top: 52px;
+        left: 16px;
+        top: 58px;
         z-index: 2;
         width: 294px;
         box-sizing: border-box;
       }
-      /* Story 5's layer panel (overview), below the product name, with story 5's toggle colours */
+      /* Story 5's layer panel (overview), below the product name */
       .layer-panel {
-        top: 52px;
-        left: 10px;
+        top: 58px;
+        left: 16px;
         z-index: 2;
-        --segment-bg: #4a5d70;
-        --segment-text: #ffffff;
-        --segment-off-bg: var(--audience-off-bg);
-        --segment-off-text: var(--audience-text);
-        --segment-off-opacity: 1;
+
       }
       .layer-panel[hidden] {
+        display: none;
+      }
+      /* The flooding page: just the Impacts card, the flood control being its own box */
+      .layer-panel.impacts-only .panel-card:first-child {
         display: none;
       }
       .flood-control[hidden],
@@ -745,8 +815,9 @@
         display: flex;
         flex-direction: column;
         gap: 4px;
-        font-size: 12px;
-        color: #555555;
+        font-size: var(--fs-14);
+        font-weight: 600;
+        color: #000000;
       }
       .map-legend .legend span {
         display: inline-flex;
@@ -757,66 +828,24 @@
         display: inline-block;
         width: 12px;
         height: 12px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
       }
       .map-legend .tier-legend {
         margin: 0;
+      }
+      /* The switch off: just the heading */
+      .map-legend:has(.zones-toggle:not(:checked)) .legend {
+        display: none;
+      }
+      .map-legend .group-head + .legend {
+        margin-top: 10px;
       }
       .flood-control [hidden] {
         display: none !important;
       }
 
-      /* Story card, bottom-left over the map */
       .card {
-        position: fixed;
-        left: var(--card-inset);
-        bottom: var(--card-inset);
         z-index: 5;
-        width: var(--card-width);
-        box-sizing: border-box;
-        padding: var(--card-padding);
-        display: flex;
-        flex-direction: column;
-        gap: var(--card-gap);
-        align-items: flex-start;
-        background: var(--card-bg);
-        color: var(--card-text);
-        font: var(--card-font-size)/1.3 var(--card-font-family);
-        box-shadow: var(--shadow-md);
-      }
-      .card p {
-        margin: 0;
-      }
-      .card .text {
-        display: flex;
-        flex-direction: column;
-        gap: var(--card-paragraph-gap);
-      }
-      .card nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--button-gap);
-      }
-      .card nav > * {
-        white-space: nowrap;
-      }
-      /* Buttons: Basecoat's .btn (vendor/basecoat-button.css), in the card's colours. The
-       minimize and restore buttons below keep their own styling. */
-      .card .btn {
-        --color-primary: var(--button-bg);
-        --color-primary-foreground: var(--button-text);
-        --color-secondary: var(--button-secondary-bg);
-        --color-secondary-foreground: #ffffff;
-        --secondary: var(--button-secondary-bg);
-        --color-muted: rgba(255, 255, 255, 0.14);
-        --color-foreground: var(--card-text);
-        --color-ring: #ffffff;
-      }
-      .card button[hidden] {
-        display: none;
-      }
-      .card .btn.start-over {
-        color: var(--button-secondary-bg);
       }
       /* Evacuation notices: notices per zone (from story 3) */
       /* One block per zone, headed by an h3 like the other subpages; no dividers, the space separates them */
@@ -827,7 +856,7 @@
         display: inline-block;
         width: 12px;
         height: 12px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
         margin-right: 10px;
       }
       .notices {
@@ -842,14 +871,14 @@
       .notice {
         --notice-bg: #f5f5f5;
         padding: 16px;
-        border-radius: 8px;
+        border-radius: var(--radius-l);
         background: var(--notice-bg);
       }
       .notice.order {
         --notice-bg: #ffefe9;
       }
       .notice.notification {
-        --notice-bg: #fffde9;
+        --notice-bg: #fdf2e6; /* the warning icon's orange (#ee7a00), lightened */
       }
       /* Add notice: the whole dashed box is the button, a circled + in the middle */
       .add-notice {
@@ -858,15 +887,15 @@
         justify-content: center;
         width: 100%;
         padding: 16px;
-        border: 1px dashed #c7c7c7;
-        border-radius: 8px;
+        border: 1px dashed var(--line-control);
+        border-radius: var(--radius-l);
         background: none;
-        color: #555555;
+        color: var(--text-2);
         cursor: pointer;
         transition: background 0.15s ease, color 0.15s ease;
       }
       .add-notice:hover {
-        background: #f5f5f5;
+        background: var(--surface);
         color: #000000;
       }
       /* Icon (Figma 276:580: red on evacuation orders, orange on every other notice), title and text, Edit on the right */
@@ -884,22 +913,57 @@
       .notice-main {
         flex: 1;
         min-width: 0;
+        padding-right: 20px;
+      }
+      /* Delete, top right; looks like the bell on the risk timeline */
+      .notice {
+        position: relative;
+      }
+      .notice .delete {
+        position: absolute;
+        right: 8px;
+        top: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-m);
+        background: none;
+        color: var(--text);
+        cursor: pointer;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+      }
+      .notice:hover .delete,
+      .notice:focus-within .delete {
+        opacity: 1;
+      }
+      .notice .delete:hover {
+        background: var(--line);
       }
       .notice .title {
         margin: 0;
-        font-size: 16px;
+        font-size: var(--fs-16);
         font-weight: 600;
         line-height: 1.3;
       }
+      .notice .sent {
+        margin: 8px 0 0;
+        font-size: var(--fs-14);
+        font-weight: 600;
+      }
       .notice .body {
         margin: 6px 0 0;
-        color: #333333;
-        font-size: 15px;
+        color: var(--text);
+        font-size: var(--fs-16);
         line-height: 22px;
       }
       .notice.editing .title,
       .notice.editing .body {
-        outline: 1px solid #0a66ff;
+        outline: 1px solid var(--brand);
         outline-offset: 3px;
       }
       /* The whole card edits: it darkens on hover and opens the editor on click */
@@ -912,7 +976,7 @@
         background: color-mix(in srgb, var(--notice-bg), #000000 6%);
       }
       .notice:focus-visible {
-        outline: 2px solid #0a66ff;
+        outline: 2px solid var(--brand);
         outline-offset: 2px;
       }
       /* Message modal: the five parts of a warning message (USACE EP 1110-2-17,
@@ -924,15 +988,12 @@
         box-sizing: border-box;
         padding: 24px;
         border: 0;
+        border-radius: var(--radius-l);
         box-shadow: var(--shadow-lg);
         font:
-          15px/1.4 Inter,
+          var(--fs-16)/1.4 Inter,
           system-ui,
           sans-serif;
-      }
-      .notice-modal .actions .btn.publish {
-        background: #245cc5;
-        color: #ffffff;
       }
       .toast {
         position: fixed;
@@ -944,10 +1005,10 @@
         align-items: center;
         gap: 8px;
         padding: 12px 16px;
-        border-radius: 8px;
-        background: #222222;
+        border-radius: var(--radius-l);
+        background: var(--text);
         color: #ffffff;
-        font: 500 14px/20px Inter, system-ui, sans-serif;
+        font: 500 var(--fs-14)/20px Inter, system-ui, sans-serif;
         box-shadow: var(--shadow-lg);
         animation: toast-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
       }
@@ -965,25 +1026,19 @@
           animation: none;
         }
       }
-      /* Close (×) in the top-right corner */
-      .notice-modal .close {
+      /* Close (×) in the top-right corner, as the agent window's */
+      .notice-modal .btn.close {
         position: absolute;
-        top: 16px;
+        top: 22px; /* level with the title */
         right: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 36px;
-        height: 36px;
-        padding: 0;
-        border: 0;
-        border-radius: 4px;
-        background: none;
-        color: #000000;
+        width: 32px;
+        height: 32px;
+        color: var(--text-2);
         cursor: pointer;
       }
-      .notice-modal .close:hover {
-        background: #f5f5f5;
+      .notice-modal .btn.close[data-variant="ghost"]:hover {
+        background: var(--surface);
+        color: #000000;
       }
       .notice-modal::backdrop {
         background: rgba(0, 0, 0, 0.35);
@@ -995,40 +1050,118 @@
       }
       .notice-modal h3 {
         margin: 0;
-        font-size: 20px;
+        font-size: var(--fs-20);
+        font-weight: 600;
       }
       .notice-modal .controls {
         display: flex;
-        flex-wrap: wrap;
         gap: 16px;
+        margin-inline: -24px;
+        padding: 0 24px 20px;
+        border-bottom: 1px solid var(--line);
       }
       .notice-modal .field {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        font-size: 13px;
-        color: #555555;
+        font-size: var(--fs-16);
+        color: var(--text-2);
       }
-      /* The audience select and the message textareas are Basecoat's (vendor/basecoat-form.css) */
-      .notice-modal .field > select {
-        width: 100%;
-        min-width: 287px;
+      /* The message textareas are Basecoat's (vendor/basecoat-form.css) */
+      /* One row: the two selects share what the length buttons leave */
+      .notice-modal .controls > .field {
+        flex: none;
+      }
+      .notice-modal .controls > .field.grow {
+        flex: 1 1 0;
+        min-width: 0;
+      }
+      /* Basecoat's select (vendor/basecoat-select.min.js), set like the buttons and fields */
+      .notice-modal .select {
+        position: relative;
+        display: flex;
+      }
+      .notice-modal .select > button {
+        flex: 1;
+        min-width: 0;
+        box-sizing: border-box;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 4px 10px;
+        border: 1px solid var(--line-button); /* as the USACE/EM toggle's */
+        border-radius: var(--radius-l);
+        background: #ffffff;
+        color: #000000;
+        font: inherit;
+        cursor: pointer;
+      }
+      .notice-modal .select > button > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .notice-modal .select > button svg {
+        flex: none;
+        color: var(--text-3);
+        pointer-events: none;
+      }
+      .notice-modal .select > button:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 0;
+      }
+      .notice-modal .select [data-popover] {
+        position: absolute;
+        top: calc(100% + 4px);
+        left: 0;
+        z-index: 5;
+        box-sizing: border-box;
+        min-width: 100%;
+        max-height: 280px;
+        overflow-y: auto;
+        padding: 4px;
+        background: #ffffff;
+        border-radius: var(--radius-l);
+        box-shadow: var(--shadow-md);
+      }
+      .notice-modal .select [data-popover][aria-hidden="true"] {
+        display: none;
+      }
+      .notice-modal .select [role="heading"] {
+        padding: 8px 8px 4px;
+        font-size: var(--fs-12);
+        color: var(--text-3);
+      }
+      .notice-modal .select [role="option"] {
+        padding: 8px;
+        border-radius: var(--radius-m);
+        color: #000000;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .notice-modal .select [role="option"].active {
+        background: var(--surface);
+      }
+      .notice-modal .select [role="option"][aria-selected="true"] {
+        font-weight: 600;
       }
       .notice-modal .body {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 340px;
-        gap: 40px;
-        align-items: start;
+        grid-template-columns: minmax(0, 1fr) 440px;
+        gap: 16px 40px;
+        align-items: stretch;
       }
       .notice-modal .parts {
         display: flex;
         flex-direction: column;
-        gap: 14px;
+        gap: 20px;
       }
       .notice-modal .part {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 4px;
       }
       .notice-modal .part .label {
         display: flex;
@@ -1037,31 +1170,43 @@
         align-items: baseline;
       }
       .notice-modal .part .label strong {
-        font-size: 14px;
+        font-size: var(--fs-16);
         font-weight: 600;
         color: #000000;
       }
       /* The part's colour, as in the preview: a swatch before its label */
+      .notice-modal .part .label strong {
+        display: inline-flex;
+        align-items: center;
+      }
       .notice-modal .part .label strong::before {
         content: "";
-        display: inline-block;
+        flex: none;
         width: 12px;
         height: 12px;
         margin-right: 8px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
         background: var(--part);
-        vertical-align: -1px;
       }
       .notice-modal .part .label span {
-        font-size: 13px;
-        color: #888888;
+        font-size: var(--fs-14);
+        color: var(--text-3);
       }
       .notice-modal .part textarea[aria-invalid="true"] {
-        border-color: #b3261e;
+        border-color: var(--danger);
         background: #fdf3f2;
         box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.12);
       }
+      /* Focus is the page's one 2 px outline, not Basecoat's ring on top of it */
+      html .notice-modal .part textarea:focus-visible {
+        box-shadow: none;
+      }
       .notice-modal .part textarea {
+        --color-input: var(--line-button); /* as the USACE/EM toggle's */
+        --color-ring: var(--line-button);
+        box-sizing: border-box; /* fitArea() sets the whole height, borders and padding included */
+        font-size: var(--fs-16);
+        line-height: 24px;
         resize: none;
         overflow: hidden;
         /* the fields grow to their text with fitArea(), as before, not with Basecoat's field-sizing */
@@ -1071,77 +1216,80 @@
       .notice-modal .part .data {
         align-self: flex-start;
         padding: 4px 8px;
-        background: #f5f5f5;
-        font-size: 12px;
-        color: #555555;
+        background: var(--surface);
+        font-size: var(--fs-14);
+        color: var(--text-2);
+      }
+      /* "Preview" is set and aligned like the field labels beside it */
+      .notice-modal .preview-col {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .notice-modal .preview-col > .head {
+        font-size: var(--fs-16);
+        font-weight: 600;
+        line-height: 1.4;
+        color: #000000;
       }
       .notice-modal .preview {
-        position: sticky;
-        top: 0;
+        flex: 1; /* the grey box runs the full height of the fields */
         display: flex;
         flex-direction: column;
         gap: 10px;
         padding: 16px;
-        background: #f5f5f5;
-      }
-      /* The two columns' subheadings, set like the question labels */
-      .notice-modal .parts > .head,
-      .notice-modal .preview .head {
-        font-size: 14px;
-        font-weight: 600;
-        color: #000000;
-      }
-      /* Level with "Preview", inside its box */
-      .notice-modal .parts > .head {
-        padding-top: 16px;
-        line-height: 1.3;
-      }
-      .notice-modal .preview .head {
-        line-height: 1.3;
+        border-radius: var(--radius-l);
+        background: var(--surface);
       }
       .notice-modal .preview .text {
         margin: 0;
-        font-size: 15px;
-        line-height: 22px;
+        font-size: var(--fs-16);
+        line-height: 1.5;
         white-space: pre-wrap;
         overflow-wrap: anywhere;
       }
       .notice-modal .preview .seg {
         padding: 1px 2px;
-        border-radius: 2px;
+        border-radius: var(--radius-s);
         background: color-mix(in srgb, var(--part) 16%, transparent);
         -webkit-box-decoration-break: clone;
         box-decoration-break: clone;
       }
       .notice-modal .order {
-        margin: -8px 0 0; /* close under its subheading */
-        font-size: 12px;
-        line-height: 17px;
-        color: #777777;
+        margin: 0;
+        font-size: var(--fs-16);
+        line-height: 24px;
+        color: var(--text-3);
       }
       .notice-modal .preview .count {
         margin: 0;
-        font-size: 12px;
-        font-weight: 500;
-        color: #2e7d32;
+        font-size: var(--fs-14);
+        font-weight: 400;
+        color: var(--text-2);
       }
       .notice-modal .preview .count.warn {
-        color: #b3261e;
+        color: var(--danger);
       }
       .notice-modal .actions {
         display: flex;
         justify-content: flex-end;
         gap: 8px;
+        margin-inline: -24px;
+        padding: 20px 24px 0;
+        border-top: 1px solid var(--line);
       }
       @media (max-width: 760px) {
+        .notice-modal .controls {
+          flex-wrap: wrap;
+        }
         .notice-modal .body {
           grid-template-columns: 1fr;
         }
-        .notice-modal .preview {
+        .notice-modal .preview-col {
           position: static;
         }
       }
-      /* Emergency Action plan: upload the county's EAP (placeholder, as story 3) */
+      /* Emergency Action Plan: upload the county's EAP (placeholder, as story 3) */
       /* The whole dashed box is the button, as Add notice: an upload icon and its label */
       .upload {
         display: flex;
@@ -1153,19 +1301,19 @@
         height: 200px;
         margin-top: 16px;
         padding: 16px;
-        border: 1px dashed #c7c7c7;
-        border-radius: 8px;
+        border: 1px dashed var(--line-control);
+        border-radius: var(--radius-l);
         background: none;
-        color: #555555;
+        color: var(--text-2);
         font:
-          15px/1.4 Inter,
+          var(--fs-16)/1.4 Inter,
           system-ui,
           sans-serif;
         cursor: pointer;
         transition: background 0.15s ease, color 0.15s ease;
       }
       .upload:not(.busy):hover {
-        background: #f5f5f5;
+        background: var(--surface);
         color: #000000;
       }
       .upload.busy {
@@ -1177,7 +1325,7 @@
       .upload .progress {
         width: 240px;
         height: 6px;
-        background: #dddddd;
+        background: var(--line);
       }
       .upload .progress div {
         width: 0;
@@ -1188,7 +1336,7 @@
       .upload .spinner {
         width: 24px;
         height: 24px;
-        border: 3px solid #dddddd;
+        border: 3px solid var(--line);
         border-top-color: #000000;
         border-radius: 50%;
         animation: spin 0.8s linear infinite;
@@ -1204,13 +1352,13 @@
         gap: 12px;
         margin: 16px 0 24px;
         padding: 12px 16px;
-        border: 1px solid #e3e3e3;
-        border-radius: 8px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-l);
         background: #ffffff;
       }
       .doc-card .doc-icon {
         flex: none;
-        color: #555555;
+        color: var(--text-2);
       }
       .doc-card .doc-name {
         flex: 1;
@@ -1218,59 +1366,29 @@
         flex-direction: column;
       }
       .doc-card .doc-name span {
-        font-size: 13px;
-        color: #777777;
-      }
-      /* Step heading with a minimize button; minimized, the card is a single
-       "Guided tour +" button (Figma: card 436:1607, minimized 436:1600). */
-      .card .head {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-        width: 100%;
-      }
-      .card .head .step {
-        flex: 1;
-        margin: 0;
-        font:
-          13px/normal Inter,
-          system-ui,
-          sans-serif;
-        color: #808080;
-        text-transform: uppercase;
-      }
-      .card button.restore span:first-child {
-        font: var(--card-font-size) / 1.25 var(--card-font-family); /* the serif title, as on the USACE page */
-      }
-      .card button.restore {
-        display: none;
-      }
-      /* Minimize and expand icons in the step title's grey */
-      .card button.minimize svg,
-      .card button.restore .icon {
-        color: #808080;
-      }
-      .card button.minimize:hover svg,
-      .card button.restore:hover .icon {
-        color: var(--card-text);
-      }
-      .card button.restore .icon svg {
-        display: block;
-      }
-      .card.min {
-        width: auto;
-      }
-      .card.min > :not(.restore) {
-        display: none;
-      }
-      .card.min button.restore {
-        display: flex;
+        font-size: var(--fs-14);
+        color: var(--text-3);
       }
     </style>
   </head>
   <body>
     <div id="loading" role="status" aria-label="Loading"><img src="../mark.svg" alt="" width="42" height="42">AidEM<span aria-hidden="true">Loading …</span></div>
     <script>setTimeout(() => document.getElementById("loading")?.remove(), 20000); // should a script fail</script>
+    <div class="card">
+      <div class="head">
+        <p class="step"></p>
+        <button class="btn minimize" data-variant="ghost" data-size="icon-sm" aria-label="Minimize the guided tour" title="Minimize"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-4v-4" /><path d="M20 4l-6 6" /><path d="M6 14h4v4" /><path d="M10 14l-6 6" /></svg></button>
+      </div>
+      <div class="content" aria-live="polite"></div>
+      <nav>
+        <button class="btn prev" data-variant="secondary" data-size="icon-sm" aria-label="Back" title="Back">←</button>
+        <button class="btn next" data-size="sm"></button>
+        <button class="btn start-over" data-variant="ghost" data-size="sm">Start over</button>
+      </nav>
+      <button class="btn restore" data-variant="ghost" data-size="sm" aria-label="Show the guided tour" title="Show the guided tour">
+        <span>Guided tour</span><span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4l4 0l0 4" /><path d="M14 10l6 -6" /><path d="M8 20l-4 0l0 -4" /><path d="M4 20l6 -6" /></svg></span>
+      </button>
+    </div>
     <div class="split">
       <div id="map"></div>
       <a class="brand" href="https://aid-em.org" target="_blank" rel="noopener"><img src="../mark.svg" alt="" width="32" height="32">AidEM<img class="home" src="../home.svg" alt="" width="15" height="15"></a>
@@ -1282,25 +1400,10 @@
             </button>
             <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true" aria-label="Emergency Managers">EM</button>
           </div>
-          <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M12.7499 15.7502V14.8127C12.7499 13.0794 13.3334 13.3727 14.4329 12.0009C15.0323 11.2526 15.4436 10.3715 15.6324 9.4315C15.8212 8.49148 15.782 7.51991 15.518 6.59817C15.2541 5.67643 14.773 4.83137 14.1153 4.13378C13.4575 3.4362 12.6421 2.90641 11.7375 2.58879C10.8328 2.27117 9.86525 2.17497 8.91577 2.30826C7.96629 2.44155 7.06258 2.80044 6.28034 3.35487C5.49811 3.90929 4.86013 4.64311 4.41986 5.49483C3.97959 6.34656 3.74984 7.2914 3.74987 8.25019C3.74987 8.37519 3.28087 9.25469 2.34287 10.8887C2.28005 11.0029 2.24808 11.1315 2.25009 11.2618C2.2521 11.3921 2.28804 11.5196 2.35436 11.6318C2.42067 11.744 2.51508 11.837 2.62828 11.9016C2.74147 11.9662 2.86954 12.0002 2.99987 12.0002H4.49987V14.2502C4.49987 14.648 4.65791 15.0295 4.93921 15.3108C5.22052 15.5922 5.60205 15.7502 5.99987 15.7502H8.24987" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path class="mind" d="M8.25 8.25C8.25 8.64782 8.40804 9.02936 8.68934 9.31066C8.97064 9.59196 9.35218 9.75 9.75 9.75C10.1478 9.75 10.5294 9.59196 10.8107 9.31066C11.092 9.02936 11.25 8.64782 11.25 8.25C11.25 7.85218 11.092 7.47064 10.8107 7.18934C10.5294 6.90804 10.1478 6.75 9.75 6.75C9.35218 6.75 8.97064 6.90804 8.68934 7.18934C8.40804 7.47064 8.25 7.85218 8.25 8.25Z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Ask AidEM agent</button>
+          <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6.75H12M6 9.75H8.625M7.4955 14.853L6 15.75V13.5H4.5C3.90326 13.5 3.33097 13.2629 2.90901 12.841C2.48705 12.419 2.25 11.8467 2.25 11.25V5.25C2.25 4.65326 2.48705 4.08097 2.90901 3.65901C3.33097 3.23705 3.90326 3 4.5 3H13.5C14.0967 3 14.669 3.23705 15.091 3.65901C15.5129 4.08097 15.75 4.65326 15.75 5.25V8.25M10.5 15.75V12.75C10.5 12.3522 10.658 11.9706 10.9393 11.6893C11.2206 11.408 11.6022 11.25 12 11.25C12.3978 11.25 12.7794 11.408 13.0607 11.6893C13.342 11.9706 13.5 12.3522 13.5 12.75V15.75M10.5 14.25H13.5"/><path d="M15.75 11.25V15.75"/></svg>Ask AidEM agent</button>
         </div>
         <main class="report"></main>
       </div>
-    </div>
-    <div class="card">
-      <div class="head">
-        <p class="step"></p>
-        <button class="btn minimize" data-variant="ghost" data-size="icon-sm" aria-label="Minimize the guided tour" title="Minimize"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-4v-4" /><path d="M20 4l-6 6" /><path d="M6 14h4v4" /><path d="M10 14l-6 6" /></svg></button>
-      </div>
-      <div class="text" aria-live="polite"></div>
-      <nav>
-        <button class="btn prev" data-variant="secondary" data-size="icon-sm" aria-label="Back" title="Back">←</button>
-        <button class="btn next" data-size="sm"></button>
-        <button class="btn start-over" data-variant="ghost" data-size="sm">Start over</button>
-      </nav>
-      <button class="btn restore" data-variant="ghost" data-size="sm" aria-label="Show the guided tour" title="Show the guided tour">
-        <span>Guided tour</span><span class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4l4 0l0 4" /><path d="M14 10l6 -6" /><path d="M8 20l-4 0l0 -4" /><path d="M4 20l6 -6" /></svg></span>
-      </button>
     </div>
     <script type="module">
       // Before the data loads, so the toggle works at once
@@ -1323,6 +1426,7 @@
       import { floodTables, toggleUses } from "../summary.js";
       import { createAgent } from "../agent/ask.js";
       import { reveal } from "../loading.js";
+      import { storyCard } from "../story-card.js";
 
       // --- Data: LifeSim per evacuation zone, the cascade analysis (summary,
       // buildings by use, service areas, facilities and their links) and the
@@ -1547,12 +1651,16 @@
           `<li data-i="${i}" tabindex="0"${e.people ? ` class="people"` : ""} aria-selected="${i === riskRow || (e.people && riskEvents[riskRow]?.name === e.of)}">${guides(e, i)}<time>${e.depth && clock(events[i - 1].h) === clock(e.h) ? "" : clock(e.h)}</time><span style="padding-left:${e.depth * IND}px">${dot(e)}<span>${e.text}</span></span>${e.name && !e.people ? BELL : ""}</li>`;
         return `<div class="risk">
         <h3>Estimated life loss</h3>
+        <div class="lives-bars" role="img" aria-label="Direct life loss: ${n(sum("LL_D_Min"))} with 0 to 2 hours of warning, ${n(sum("LL_D_Amp"))} with 2 to 6 hours">
+          <div class="lbl"><span>Direct, with 0\u202F–\u202F2 h warning</span><b>${n(sum("LL_D_Min"))}</b></div>
+          <div class="track"><div class="bar" style="width:100%"></div></div>
+          <div class="track"><div class="bar second" style="width:${(100 * sum("LL_D_Amp")) / sum("LL_D_Min")}%"></div></div>
+          <div class="lbl"><span>Direct, with 2\u202F–\u202F6 h warning</span><b>${n(sum("LL_D_Amp"))}</b></div>
+        </div>
         <table class="tiers">
-          <tr><td>Direct, with 0\u202F–\u202F2 h warning</td><td>${n(sum("LL_D_Min"))}</td></tr>
-          <tr><td>Direct, with 2\u202F–\u202F6 h warning</td><td>${n(sum("LL_D_Amp"))}</td></tr>
           <tr><td>Indirect</td><td>${n(sum("Ind_LL"))}</td></tr>
         </table>
-        <h3>Estimated impact</h3>
+        <h3>Estimated impacts</h3>
         <div class="bar" role="img" aria-label="People affected by tier">${tiers.map((t) => `<span style="flex:${t.pop_day}; background:${IMPACT_TIERS[t.i].color}" title="${IMPACT_TIERS[t.i].label}: ${n(t.pop_day)} people"></span>`).join("")}</div>
         <table class="tiers">
           <tr><th></th><th>People</th><th>Buildings</th><th>Critical facilities</th></tr>
@@ -1608,7 +1716,7 @@
       const floodLayersHtml = () =>
         `<h3>Maps</h3><div class="flood-layers">${Object.keys(FLOOD_QUESTION).map(
           (id) => `
-      <button class="btn flood-layer" data-variant="outline" data-flood="${id}" aria-pressed="${id === flood}"><h3>${FLOOD_QUESTION[id]}</h3><p>${FLOOD_LOOK[id]}</p></button>`,
+      <button class="btn flood-layer" data-variant="outline" data-flood="${id}" aria-pressed="${id === flood}"><span class="question">${FLOOD_QUESTION[id]}</span><span class="look">${FLOOD_LOOK[id]}</span></button>`,
         ).join("")}</div>`;
       const SECTIONS = [
         // The first three mirror the USACE sidebar's sections (story 1).
@@ -1630,8 +1738,8 @@
         {
           id: "eap",
           group: "Add local context",
-          label: "Emergency Action plan",
-          title: "Emergency Action plan",
+          label: "Emergency Action Plan",
+          title: "Emergency Action Plan",
           html: () => (uploaded ? uploadedHtml + zonesHtml() : uploadBoxHtml),
         },
         {
@@ -1660,7 +1768,7 @@
         ["Likely to collapse", (p) => n(p.All_Collps)],
       ];
       // The upload box once the EAP is in: greyed out, with the file
-      const uploadBoxHtml = `<button class="upload upload-eap"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 9l5 -5l5 5" /><path d="M12 4l0 12" /></svg><p>Upload your county's Evacuation Action Plan</p></button>`;
+      const uploadBoxHtml = `<button class="upload upload-eap"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 9l5 -5l5 5" /><path d="M12 4l0 12" /></svg><p>Upload your county's Emergency Action Plan</p></button>`;
       // Pre-drafted notices: title, text, kind and, if drafted in parts, the
       // five parts of the message (see PARTS); the text is the parts joined.
       const ZONE_1_ORDER = {
@@ -1695,7 +1803,7 @@
         ],
       };
       const noticeCard = (title, body, kind = "", parts = null) =>
-        `<div class="notice ${kind}" role="button" tabindex="0" aria-label="Edit: ${title}"${parts ? ` data-parts="${JSON.stringify(parts).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : ""}><img class="notice-icon" src="${kind === "order" ? "evac-order.svg" : "notice-orange.svg"}" alt="" width="46" height="40"><div class="notice-main"><h5 class="title">${title}</h5><p class="body">${body}</p></div></div>`;
+        `<div class="notice ${kind}" role="button" tabindex="0" aria-label="Edit: ${title}"${parts ? ` data-parts="${JSON.stringify(parts).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"` : ""}><img class="notice-icon" src="${kind === "order" ? "evac-order.svg" : "notice-orange.svg"}" alt="" width="46" height="40"><div class="notice-main"><h4 class="title">${title}</h4><p class="body">${body}</p></div><button class="delete" aria-label="Delete notice" title="Delete notice"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></svg></button></div>`;
       // Your notices, per zone (story 3's plan page without its zone table)
       const noticesHtml = () => `
       ${zones
@@ -1740,9 +1848,9 @@
         )
         .join("")}`;
       // Overview rows open their subpage (→); a subpage leads back with ←
-      const ARROW = `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h20M15 5l8 8-8 8"/></svg>`;
+      const ARROW = `<svg width="20" height="20" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h10M7.5 2.5 12 7l-4.5 4.5"/></svg>`;
       const detailHtml = (s) => `
-      <header class="page-head"><a class="btn back" data-variant="ghost" data-size="sm" href="#" data-page="">← Overview</a><h1>${s.title}</h1></header>
+      <header class="page-head"><a class="btn back" data-variant="ghost" data-size="icon" href="#" data-page="" aria-label="Back to overview" title="Overview"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7H2M6.5 2.5 2 7l4.5 4.5"/></svg></a><h1>${s.title}</h1></header>
       ${s.html()}`;
       // Facility types by name, the cascade's facilities and their service areas
       const TYPES = {
@@ -1853,7 +1961,7 @@
         {
           key: "location",
           label: "Location",
-          hint: "Name streets, landmarks, rivers and towns people know.",
+          hint: "Name streets, landmarks, rivers and towns people know",
           color: "#59a14f",
         },
         {
@@ -1874,19 +1982,16 @@
           label: "Full message",
           limit: null,
           order: ["source", "threat", "location", "guidance", "expiration"],
-          note: "Full messages work best in this order: source, threat, location, guidance and time, expiration. Short ones lead with guidance.",
         },
         sms: {
-          label: "SMS (160)",
+          label: "SMS",
           limit: 160,
           order: ["source", "guidance", "threat", "location", "expiration"],
-          note: "Short messages get attention more than action: they work best in this order: source, guidance and time, threat, location, expiration.",
         },
         wea: {
-          label: "WEA (90)",
+          label: "WEA",
           limit: 90,
           order: ["source", "guidance", "threat", "location", "expiration"],
-          note: "Wireless Emergency Alerts have 90 characters: source, guidance and time, threat, location, expiration.",
         },
       };
       const zoneProps = (z) => zones.find((p) => p.Zone === +z);
@@ -1950,23 +2055,34 @@
         const audience = cardEl?.dataset.audience ?? preset ?? residents;
         const parts = partsOf(cardEl, z);
         const length = cardEl?.dataset.length ?? "full";
-        const opt = (v) =>
-          `<option${v === audience ? " selected" : ""}>${esc(v)}</option>`;
+        const type = cardEl?.dataset.type ?? "Evacuation order";
+        // Basecoat's select (vendor/basecoat-select.min.js); the hidden input is what the form reads
+        const picker = (name, groups, value) => {
+          const opt = (v) => `<div role="option" data-value="${esc(v)}"${v === value ? ' aria-selected="true"' : ""}>${esc(v)}</div>`;
+          const list = groups
+            .map(([label, names], i) =>
+              label
+                ? `<div role="group" aria-labelledby="${name}-g${i}"><div role="heading" id="${name}-g${i}">${esc(label)}</div>${names.map(opt).join("")}</div>`
+                : names.map(opt).join(""),
+            )
+            .join("");
+          return `<div class="select" data-name="${name}">
+              <button type="button" aria-haspopup="listbox" aria-expanded="false" aria-label="${name}"><span></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <div data-popover aria-hidden="true"><div role="listbox">${list}</div></div>
+              <input type="hidden" name="${name}" value="${esc(value)}">
+            </div>`;
+        };
         const DATA = dataFor(audience, z);
         modal.innerHTML = `<form method="dialog">
-        <button value="cancel" class="close" aria-label="Close" title="Close"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button>
+        <button value="cancel" class="btn close" data-variant="ghost" data-size="icon" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button>
         <div><h3 id="notice-modal-title">Draft a public notice</h3></div>
         <div class="controls">
-          <label class="field">Audience
-            <select name="audience">${opt(residents)}${opt("County")}
-              ${zoneFacilities(+z)
-                .map(
-                  ([type, names]) =>
-                    `<optgroup label="${type}">${names.map(opt).join("")}</optgroup>`,
-                )
-                .join("")}
-            </select>
-          </label>
+          <div class="field grow">Audience
+            ${picker("audience", [[null, [residents, "County"]], ...zoneFacilities(+z)], audience)}
+          </div>
+          <div class="field grow">Type
+            ${picker("type", [[null, ["Evacuation order", "Notification of impending impact"]]], type)}
+          </div>
           <div class="field">Length
             <div class="segmented button-group" role="group" aria-label="Length">${Object.entries(
               LENGTHS,
@@ -1979,16 +2095,16 @@
           </div>
         </div>
         <div class="body">
-          <div class="parts"><span class="head">Compose</span><p class="order"></p>${PARTS.map(
+          <div class="parts">${PARTS.map(
             (q) => `<label class="part" style="--part:${q.color}">
             <span class="label"><strong>${q.label}</strong><span>${q.hint}</span></span>
             <textarea class="textarea" name="${q.key}" rows="1">${esc(parts[q.key] ?? "")}</textarea>
             ${q.key in DATA ? `<span class="data" data-key="${q.key}"${DATA[q.key] ? "" : " hidden"}>${DATA[q.key]}</span>` : ""}
           </label>`,
-          ).join("")}</div>
-          <div class="preview" aria-live="polite"><span class="head">Preview</span><p class="text"></p><p class="count"></p></div>
+          ).join("")}<p class="order"></p></div>
+          <div class="preview-col"><span class="head">Preview</span><div class="preview" aria-live="polite"><p class="text"></p><p class="count"></p></div></div>
         </div>
-        <div class="actions"><button value="cancel" class="btn cancel" data-variant="outline">Cancel</button><button value="save" class="btn save">Save draft</button><button value="publish" class="btn publish">Publish</button></div>
+        <div class="actions"><button value="cancel" class="btn cancel" data-variant="outline">Cancel</button><button value="save" class="btn save" data-variant="outline">Save draft</button><button value="publish" class="btn publish">Publish</button></div>
       </form>`;
         modal.dataset.length = length;
         modal.dataset.zone = z;
@@ -2020,7 +2136,7 @@
       }
       // A new audience brings its own figures
       modal.addEventListener("change", (e) => {
-        if (e.target.name !== "audience") return;
+        if (e.target.dataset?.name !== "audience") return;
         const z = +modal.dataset.zone, d = dataFor(e.target.value, z);
         for (const el of modal.querySelectorAll(".part .data")) {
           el.innerHTML = d[el.dataset.key] ?? "";
@@ -2035,7 +2151,7 @@
           ]),
         );
       }
-      function updatePreview() {
+      function updatePreview(animate = false) {
         const l = LENGTHS[modal.dataset.length],
           parts = currentParts();
         const text = assemble(parts, l.order);
@@ -2045,7 +2161,20 @@
           .filter((k) => parts[k].trim())
           .map((k) => `<span class="seg" style="--part:${PARTS.find((q) => q.key === k).color}">${esc(parts[k].trim())}</span>`)
           .join(" ");
-        modal.querySelector(".order").textContent = l.note;
+        modal.querySelector(".order").textContent = "Order follows FEMA best practices";
+        // The fields follow the order the length calls for
+        const box = modal.querySelector(".parts");
+        const fields = l.order.map((k) => box.querySelector(`textarea[name="${k}"]`).closest(".part"));
+        if (fields.some((el, i) => box.querySelectorAll(".part")[i] !== el)) {
+          const from = new Map(fields.map((el) => [el, el.getBoundingClientRect().top]));
+          fields.forEach((el) => box.insertBefore(el, box.querySelector(".order")));
+          // Each field slides from where it was to where it is now
+          if (animate && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+            for (const el of fields) {
+              const dy = from.get(el) - el.getBoundingClientRect().top;
+              if (dy) el.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 400, easing: "cubic-bezier(0.3, 0, 0.2, 1)" });
+            }
+        }
         // Empty fields look like an error to get filled in, though none is required
         for (const q of PARTS)
           modal.querySelector(`textarea[name="${q.key}"]`).setAttribute("aria-invalid", !parts[q.key].trim());
@@ -2071,7 +2200,7 @@
         modal.dataset.length = b.dataset.length;
         for (const x of modal.querySelectorAll(".segmented button"))
           x.setAttribute("aria-pressed", x === b);
-        updatePreview();
+        updatePreview(true);
       });
       // On submit rather than on "close", which the browser fires later. The
       // card shows the full message; the parts and length stay with it for editing.
@@ -2080,21 +2209,30 @@
       async function sendOff(to) {
         if (modal.dataset.sending) return;
         modal.dataset.sending = "true";
-        let flight;
+        let flight, dim;
         if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          const duration = 1400;
+          // A slow wind-up, then it accelerates hard and is gone
           flight = modal.animate(
             [
-              { transform: "none", opacity: 1, easing: "ease-in-out" },
-              // eases in and out, so it doesn't rush off at the end
-              { transform: "translateY(32px) scale(0.94)", opacity: 1, offset: 0.25, easing: "cubic-bezier(0.45, 0, 0.35, 1)" },
-              { transform: "translateY(-120vh) scale(0.45)", opacity: 0.4 },
+              { transform: "none", opacity: 1, easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+              { transform: "translateY(24px) scale(0.96)", opacity: 1, offset: 0.3, easing: "cubic-bezier(0.8, 0, 0.9, 0.4)" },
+              { transform: "translateY(-130vh) scale(0.4)", opacity: 0.4 },
             ],
-            { duration: 1200, fill: "forwards" },
+            { duration, fill: "forwards" },
           );
+          // The dimmed page clears as it leaves
+          dim = modal.animate([{ opacity: 1 }, { opacity: 0 }], {
+            duration,
+            easing: "cubic-bezier(0.5, 0, 0.9, 0.5)",
+            fill: "forwards",
+            pseudoElement: "::backdrop",
+          });
           await flight.finished;
         }
         modal.close();
         flight?.cancel();
+        dim?.cancel();
         delete modal.dataset.sending;
         toast(`Notice sent to ${to}`);
       }
@@ -2125,15 +2263,35 @@
         if (!card && editingList) {
           editingList.insertAdjacentHTML(
             "beforeend",
-            noticeCard(`Notice to ${esc(to)}`, ""),
+            noticeCard(`${e.target.type.value} to ${esc(to)}`, ""),
           );
           card = editingList.lastElementChild;
         }
-        if (publish) sendOff(to);
-        if (!card) return;
+        if (!card) return void (publish && sendOff(to));
         card.querySelector(".body").textContent = message;
+        card.querySelector(".sent")?.remove(); // a saved draft isn't what was sent
+        // Once the composer has flown off, the card says it went out, the line sliding in
+        if (publish)
+          sendOff(to).then(() => {
+            if (card.querySelector(".sent")) return; // a second click while it was flying
+            const sent = document.createElement("p");
+            sent.className = "sent";
+            sent.textContent = `Sent to ${to} at ${new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;
+            card.querySelector(".notice-main").append(sent);
+            if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+            const h = sent.offsetHeight;
+            sent.style.overflow = "hidden";
+            sent.animate(
+              [
+                { height: "0px", marginTop: "0px", opacity: 0, transform: "translateY(-8px)" },
+                { height: `${h}px`, marginTop: "8px", opacity: 1, transform: "none" },
+              ],
+              { duration: 500, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+            ).finished.then(() => (sent.style.overflow = ""));
+          });
         Object.assign(card.dataset, {
           audience,
+          type: e.target.type.value,
           parts: JSON.stringify(parts),
           length: modal.dataset.length,
         });
@@ -2149,6 +2307,8 @@
         } else location.hash = planStep + 1;
       });
       report.addEventListener("click", (e) => {
+        const del = e.target.closest(".notice .delete");
+        if (del) return del.closest(".notice").remove();
         const edit = e.target.closest(".notice");
         if (edit)
           return openNotice({
@@ -2196,9 +2356,7 @@
         box.innerHTML = `<div class="spinner" aria-hidden="true"></div><p>Processing</p>`;
         await wait(1200);
         if (step !== at || page !== atPage) return; // the reader left meanwhile
-        uploaded = true;
-        render();
-        syncCard();
+        location.hash = at + 2; // the next step is the uploaded state
       }
       // A new notice to a facility, in the evacuation zone it lies in
       function notifyFacility(name) {
@@ -2279,6 +2437,7 @@
       // The open page (a SECTIONS id, null for the overview). Not in the URL:
       // the URL holds the story step (#1, #2), and each step opens its page.
       let page = null;
+      let mapEvacKey; // what the map was last set for (syncMap)
       report.addEventListener("click", (e) => {
         const a = e.target.closest("a[data-page]");
         if (!a) return;
@@ -2300,7 +2459,7 @@
         .catch(() => []);
       const agent = createAgent({
         prompts,
-        container: document.querySelector(".content"),
+        container: document.querySelector(".split > .content"),
         onAnswer: showAnswer,
         onClose: () => {
           if (!app) return;
@@ -2381,14 +2540,17 @@
           text: [
             "EMs can add important local context, such as their county Emergency Action Plan.",
           ],
-          // Once the EAP is in
-          uploaded: {
-            next: "Next →",
-            text: [
-              "EMs can add important local context, such as their county Emergency Action Plan.",
-              "Next, AidEM helps EMs craft effective public notices and evacuation orders",
-            ],
-          },
+        },
+        // The EAP is in: its zones are on the map
+        {
+          title: "Local context",
+          page: "eap",
+          uploaded: true,
+          next: "Next →",
+          text: [
+            "EMs can add important local context, such as their county Emergency Action Plan.",
+            "Next, AidEM helps EMs craft effective public notices and evacuation orders",
+          ],
         },
         // Story 3's evacuation notices step; the EAP is in by now
         {
@@ -2403,6 +2565,8 @@
         },
       ];
       let step = 0;
+      const card = document.querySelector(".card"),
+        cardUi = storyCard(card);
       function goStep() {
         step = Math.min(
           Math.max((parseInt(location.hash.slice(1)) || 1) - 1, 0),
@@ -2414,31 +2578,20 @@
         syncCard();
       }
       function syncCard() {
-        const st = {
-            ...STEPS[step],
-            ...(uploaded && typeof STEPS[step].uploaded === "object"
-              ? STEPS[step].uploaded
-              : {}),
-          },
-          c = document.querySelector(".card");
-        c.querySelector(".step").textContent = st.title;
-        c.querySelector(".text").innerHTML = st.text
-          .map((t) => `<p>${t}</p>`)
-          .join("");
-        c.querySelector(".next").textContent = st.next ?? "";
-        c.querySelector(".next").hidden = !st.next;
+        const st = STEPS[step];
+        cardUi.change(() => {
+          card.querySelector(".step").textContent = st.title;
+          card.querySelector(".content").innerHTML = st.text
+            .map((t) => `<p>${t}</p>`)
+            .join("");
+          card.querySelector(".next").textContent = st.next ?? "";
+          card.querySelector(".next").hidden = !st.next;
+        });
       }
       addEventListener("hashchange", goStep);
       goStep();
 
       // --- Story card (story 3's first step)
-      const card = document.querySelector(".card");
-      card
-        .querySelector(".minimize")
-        .addEventListener("click", () => card.classList.add("min"));
-      card
-        .querySelector(".restore")
-        .addEventListener("click", () => card.classList.remove("min"));
       // Next goes straight to the next step: its page swipes in (render)
       function advance() {
         location.hash = step + 2;
@@ -2512,6 +2665,18 @@
       legendBox = document.createElement("div");
       legendBox.className = "map-legend panel-card";
       app.map.getContainer().append(legendBox);
+      // The evacuation zones' switch, as the Impacts one, and the box follows the layer
+      legendBox.addEventListener("change", (e) => {
+        if (e.target.matches(".zones-toggle")) {
+          app.selectZone(null);
+          app.setLayer("evac", e.target.checked);
+        }
+      });
+      app.on("layer", () => {
+        const box = legendBox.querySelector(".zones-toggle");
+        if (box) box.checked = app.map.getLayoutProperty("evac-fill", "visibility") !== "none";
+        queueMicrotask(placeLegend); // once the Impacts card has updated, the legend follows its height
+      });
       // The overview shows story 5's layer panel instead
       layerPanel = createPanel(app, { parent: app.map.getContainer() });
       // The flooding page's cards follow the map's flood layer, and the page
@@ -2549,6 +2714,12 @@
           const i = app.facilityInfo(m);
           if (i) b.extend(i.lngLat);
         }
+        // The facility itself at the centre of the map, the others around it:
+        // the view is as wide and tall as it takes to reach the farthest of them
+        const { lng, lat } = app.maplibregl.LngLat.convert(info.lngLat);
+        const dx = Math.max(b.getEast() - lng, lng - b.getWest()),
+          dy = Math.max(b.getNorth() - lat, lat - b.getSouth());
+        b.extend([lng - dx, lat - dy]).extend([lng + dx, lat + dy]);
         app.map.fitBounds(b, {
           padding: 60,
           maxZoom: 15,
@@ -2621,22 +2792,33 @@
         app.pause();
         app.selectFacility(null);
         app.selectZone(null);
-        const zonesShown = (page === "eap" || page === "plan") && uploaded;
-        app.setLayer("evac", zonesShown);
-        app.setLayer("directImpacts", page !== "flooding" && !zonesShown);
-        app.setLayer("indirectImpacts", page === "risk" || page === null);
+        // Once the EAP is in, its zones are on the overview's map too
+        const zonesShown = (page === "eap" || page === "plan" || page === null) && uploaded;
+        // The flooding page and the zones pages have switches (Impacts, Evacuation zones):
+        // they start as the page sets them and are then up to the reader
+        const mapKey = `${page}|${zonesShown}`;
+        const entering = mapKey !== mapEvacKey;
+        mapEvacKey = mapKey;
+        if (entering || !(page === "flooding" || page === "eap" || zonesShown)) {
+          app.setLayer("evac", zonesShown);
+          // Impacts are off to start with on the flooding page and the uploaded EAP's
+          app.setLayer("directImpacts", page !== "flooding" && page !== "eap");
+          app.setLayer("indirectImpacts", page === "risk" || page === null || (page === "plan" && zonesShown));
+        }
         // The notices page shows every facility (all inside the zones): clicking one drafts a notice to it
         app.setLayer("facilities", page === "plan" && uploaded);
+        app.setFacilityHint(page === "plan" && uploaded ? "Click to notify" : null);
         // Overlays: story 5's layer panel on the overview; elsewhere a legend and,
         // on the flooding, EAP and notices pages, the flood toggle (annotations, Nov 19)
-        layerPanel.hidden = page !== null;
+        layerPanel.hidden = page !== null && page !== "flooding" && page !== "eap" && !zonesShown;
+        layerPanel.classList.toggle("impacts-only", page !== null); // under the flood control or the zones legend, which are already there
         floodBox.hidden = page === null; // the overview has the layer panel
         legendBox.hidden =
-          page === null ||
-          page === "flooding" ||
-          ((page === "eap" || page === "plan") && !uploaded);
+          page === null
+            ? !uploaded
+            : page === "flooding" || ((page === "eap" || page === "plan") && !uploaded);
         legendBox.innerHTML = zonesShown
-          ? `<div class="legend">${legend("zones")}</div>`
+          ? `<label class="group-head"><span class="title">Evacuation zones</span><input type="checkbox" class="zones-toggle switch" role="switch" aria-label="Show evacuation zones"${app.map.getLayoutProperty("evac-fill", "visibility") !== "none" ? " checked" : ""}></label><div class="legend">${legend("zones")}</div>`
           : // Story 5's tier blocks, with each class's explainer (no "Not affected": nothing grey on this map)
             `<div class="tier-legend">${[IMPACT_TIERS[1], ...(page === "risk" ? [IMPACT_TIERS[2], IMPACT_TIERS[3]] : [])].map((t) => tierItem(t)).join("")}</div>`;
         if (page === "flooding") {
@@ -2659,10 +2841,12 @@
       }
       // The legend goes under the flood control, which is always on top
       function placeLegend() {
-        if (!floodBox) return;
-        legendBox.style.top = floodBox.hidden
-          ? ""
-          : `${floodBox.offsetTop + floodBox.offsetHeight + 8}px`;
+        if (!floodBox || !layerPanel) return;
+        const under = floodBox.hidden ? "" : `${floodBox.offsetTop + floodBox.offsetHeight + 8}px`;
+        // The layer panel (on the overview all of it, elsewhere just its Impacts card) sits under
+        // the flood control; the zones legend goes under the panel
+        layerPanel.style.top = page === null ? "" : under;
+        legendBox.style.top = layerPanel.hidden ? under : `${layerPanel.offsetTop + layerPanel.offsetHeight + 8}px`;
       }
 
       window.app = app; // for debugging and Figma captures

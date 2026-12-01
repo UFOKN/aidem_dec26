@@ -37,8 +37,8 @@ const tierLegend = () => `<div class="tier-legend">
 // The flood layers in the toggle's order: id, button label, button title, heading
 const FLOOD_LAYERS = [
   ["arrival_first", "Timeline", "Flood advance over time", "Flood advance"],
-  ["depth_max", "Depth", "Maximum depth", "Depth in feet"],
-  ["velocity_max", "Velocity", "Maximum velocity", "Velocity in feet per second"],
+  ["depth_max", "Depth", "Maximum depth", "Depth (in ft)"],
+  ["velocity_max", "Velocity", "Maximum velocity", "Velocity (in ft/s)"],
 ];
 
 /**
@@ -49,11 +49,10 @@ const FLOOD_LAYERS = [
  */
 export function floodControl(app, root) {
   root.innerHTML = `
-    ${FLOOD_LAYERS.map(([id, , , heading]) => `<h2 class="layer-title" data-flood="${id}">${heading}</h2>`).join("")}
+    ${FLOOD_LAYERS.map(([id, , , heading]) => `<p class="layer-title" data-flood="${id}">${heading}</p>`).join("")}
     <div class="legend" data-flood="depth_max">${legend("depth")}</div>
     <div class="legend" data-flood="velocity_max">${legend("velocity")}</div>
     <div class="advance" data-flood="arrival_first">${timelineHtml(app.maxHours, BREACH_HOURS)}</div>
-    <hr class="rule">
     <div class="segmented button-group" role="group" aria-label="Flood layer">
       ${FLOOD_LAYERS.map(([id, label, title]) => `<button class="btn" data-variant="outline" data-size="xs" data-flood="${id}" aria-pressed="false" title="${title}">${label}</button>`).join("")}
     </div>`;
@@ -95,7 +94,7 @@ export function createPanel(app, { parent = document.body, impactGroups = () => 
     <div class="panel-card"><section class="flood"></section></div>
     <div class="panel-card">
       <section>
-        <label class="group-head"><h2>Impacts</h2><input type="checkbox" class="impacts-toggle switch" role="switch" aria-label="Show impacts"></label>
+        <label class="group-head"><span class="title">Impacts</span><input type="checkbox" class="impacts-toggle switch" role="switch" aria-label="Show impacts"></label>
         ${tierLegend()}
       </section>
     </div>`;
@@ -112,17 +111,11 @@ export function createPanel(app, { parent = document.body, impactGroups = () => 
   };
   box.addEventListener("change", () => {
     const on = box.checked; // read once: each setLayer re-syncs the box
+    if (app.facility) app.selectFacility(null); // the switch leaves the selection
     for (const g of GROUPS) app.setLayer(g, on && impactGroups().includes(g));
   });
   app.on("layer", sync);
   sync();
-  // While a facility is selected its impacts stay on: the switch is locked.
-  const syncLock = (name) => {
-    box.disabled = !!name;
-    box.closest("label").classList.toggle("disabled", !!name);
-  };
-  app.on("facility", syncLock);
-  syncLock(app.facility);
 
   return el;
 }

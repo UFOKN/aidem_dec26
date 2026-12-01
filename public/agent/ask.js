@@ -221,7 +221,7 @@ export function createAgent({ prompts, container, onAnswer, onClose }) {
   const box = createField({ prompts, typewriter: true, onSubmit: ask });
   const follow = createField({ prompts, typewriter: false, onSubmit: ask, listed: () => suggestions.isConnected });
   // What the empty window offers, as the agent's first message
-  const suggestions = el(`<div class="suggestions"><p>Try these</p><ul aria-label="Example questions"></ul></div>`);
+  const suggestions = el(`<div class="suggestions"><p>Try these example prompts</p><ul aria-label="Example questions"></ul></div>`);
   for (const p of prompts) {
     const li = el(`<li><button type="button" class="btn" data-variant="secondary"></button></li>`);
     li.firstChild.textContent = li.firstChild.dataset.ask = p;
@@ -239,22 +239,34 @@ export function createAgent({ prompts, container, onAnswer, onClose }) {
   const messages = panel.querySelector(".messages");
   let leaving = null; // the slide out, while it runs
   let answering = 0; // the timer for onAnswer
+  let opener = null; // where the focus goes back to
+  // What the window covers can't be reached while it is open, also what the
+  // page adds meanwhile
+  const cover = (on) => {
+    for (const c of container.children) if (c !== panel) c.inert = on;
+  };
+  new MutationObserver(() => {
+    if (!panel.hidden && !leaving) cover(true);
+  }).observe(container, { childList: true });
   const SLIDE = 300;
 
-  function empty() {
+  function hide() {
     leaving = null;
     panel.hidden = true;
-    messages.replaceChildren();
   }
   function open() {
     if (leaving) { // reopened mid-way: start afresh
       leaving.cancel();
-      empty();
+      hide();
     }
     if (!panel.hidden) return;
-    messages.append(suggestions);
+    const from = document.activeElement;
+    opener = from && from !== document.body && !panel.contains(from) ? from : null;
+    // The conversation stays until the page is left
+    if (!messages.children.length) messages.append(suggestions);
     follow.options(false); // in case it was left open
     panel.hidden = false;
+    cover(true);
     if (!still.matches) panel.animate([{ transform: "translateX(100%)" }, { transform: "none" }], { duration: SLIDE, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" });
   }
   const enter = (node, delay) =>
@@ -293,12 +305,15 @@ export function createAgent({ prompts, container, onAnswer, onClose }) {
   function close() {
     if (panel.hidden || leaving) return;
     clearTimeout(answering);
-    if (still.matches) empty();
+    const held = panel.contains(document.activeElement);
+    cover(false);
+    if (held) (opener?.isConnected ? opener : container.querySelector(".ask-agent"))?.focus({ preventScroll: true });
+    if (still.matches) hide();
     else {
       leaving = panel.animate([{ transform: "none" }, { transform: "translateX(100%)" }], { duration: SLIDE, easing: "cubic-bezier(0.4, 0, 0.8, 0.4)", fill: "forwards" });
       leaving.onfinish = () => {
         leaving.cancel();
-        empty();
+        hide();
       };
     }
     onClose?.();

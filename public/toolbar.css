@@ -7,43 +7,23 @@
   align-items: center;
   padding: 16px;
   background: #ffffff;
-  border-bottom: 1px solid #cccccc;
-}
-.toolbar .btn {
-  height: 32px;
-  font: 500 14px/18px Inter, system-ui, sans-serif;
+  border-bottom: 1px solid var(--line);
 }
 .toolbar .audience .btn {
-  --segment-bg: #4a5d70;
-  --segment-text: #ffffff;
   padding: 0 16px;
 }
 .toolbar .btn.ask-agent {
+  height: 32px;
+  font: 500 var(--fs-14)/18px Inter, system-ui, sans-serif;
   gap: 8px;
   padding: 0 8px;
-  border-radius: 8px;
-  background: #245cc5;
+  border-radius: var(--radius-button);
+  background: var(--brand);
   color: #ffffff;
 }
 .toolbar .btn.ask-agent:hover {
-  background: #1d4ba3;
+  background: var(--brand-hover);
 }
-/* The head's "mind" pulses to draw the eye to the agent */
 .agent-icon {
   flex: none;
 }
-.agent-icon .mind {
-  transform-origin: 9.75px 8.25px;
-  animation: agent-think 2.2s ease-in-out infinite;
-}
-@keyframes agent-think {
-  0%, 15%, 100% { transform: scale(1); fill: transparent; }
-  45% { transform: scale(1.5); fill: currentColor; }
-  75% { transform: scale(0.85); fill: transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .agent-icon .mind {
-    animation: none;
-  }
-}
-
