@@ -19,12 +19,14 @@ const DAM_PADDING = { top: 0, right: 0, bottom: 0, left: 380 };
 // The cascade analysis for the sidebar's impacts tables (scripts/build_data.py,
 // build_cascade): its summary, each tier's buildings by use, and the facilities,
 // their links and service areas. Any of them may be missing (null).
-const [impacts, useByTier, cascadeFacilities, cascadeLinks, serviceAreas, consequencesTimeSeries] = await Promise.all(
-  ["cascade_summary.json", "cascade_use_by_tier.json", "cascade_facilities.geojson", "cascade_links.geojson", "cascade_service_areas.geojson", "consequences_timeseries.json"].map((f) => loadData(f)));
+const storyDataPromise = Promise.all([
+  ...["cascade_summary.json", "cascade_use_by_tier.json", "cascade_facilities.geojson", "cascade_links.geojson", "cascade_service_areas.geojson", "consequences_timeseries.json"].map((f) => loadData(f)),
+  fetch("em/prompts.json").then((r) => r.json()).catch(() => []),
+]);
 const n = (v) => Math.round(v).toLocaleString("en-US");
 const tierSwatch = (i) => `<i style="background:${IMPACT_TIERS[i].color}${IMPACT_TIERS[i].stroke ? `; box-shadow: inset 0 0 0 1px ${IMPACT_TIERS[i].stroke}` : ""}"></i>`;
 
-const app = await createMap({
+const appPromise = createMap({
   compass: false,
   rotate: false,
   container: "map",
@@ -34,6 +36,8 @@ const app = await createMap({
   facilityPopup: false, // facility details replace the summary in the sidebar
   mapOptions: { bounds: undefined, ...DAM_VIEW, padding: DAM_PADDING },
 });
+
+const [[impacts, useByTier, cascadeFacilities, cascadeLinks, serviceAreas, consequencesTimeSeries, prompts], app] = await Promise.all([storyDataPromise, appPromise]);
 window.app = app;
 
 app.on("time", (t) => {
@@ -427,7 +431,7 @@ const sidebar = document.querySelector(".sidebar");
 // The agent's window (agent/ask.js) covers the sidebar. An answer about a
 // facility or a place shows it on the map; closing goes back to the step.
 const agent = createAgent({
-  prompts: await fetch("em/prompts.json").then((r) => r.json()).catch(() => []),
+  prompts,
   container: sidebar,
   onAnswer: ({ facility, view }) => {
     // Their names differ from the data's in case
@@ -472,10 +476,10 @@ function facilityHtml(p) {
   return `<div class="detail">
     <button class="btn back" data-variant="ghost" data-size="sm">← Summary</button>
     <section>
-      <h2><i style="background:${tier.color}"></i>${facilityName(p.name)}</h2>
-      <p class="type">${p.type}</p>
+      <h2>${facilityName(p.name)}</h2>
       <table>
-        <tr><td>Impact</td><td>${status}</td></tr>
+        <tr><td>Facility</td><td>${p.type}</td></tr>
+        <tr><td>Impact</td><td><i style="background:${tier.color}"></i>${status}</td></tr>
         <tr><td>Time of impact</td><td>${when ?? "no time"}</td></tr>
       </table>
     </section>

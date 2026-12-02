@@ -31,9 +31,14 @@ const FLAVOR = "white";
 
 maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
 
+const dataCache = new Map();
+
 /** JSON from public/data/ (e.g. "cascade_summary.json"), or `fallback` if it's missing or broken. */
 export function loadData(file, fallback = null) {
-  return fetch(DATA + file).then((r) => (r.ok ? r.json() : fallback)).catch(() => fallback);
+  if (dataCache.has(file)) return dataCache.get(file);
+  const p = fetch(DATA + file).then((r) => (r.ok ? r.json() : fallback)).catch(() => fallback);
+  dataCache.set(file, p);
+  return p;
 }
 
 // ---------------------------------------------------------------------------
