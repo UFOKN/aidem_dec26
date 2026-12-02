@@ -55,7 +55,7 @@ app.on("time", (t) => {
 // close-up (step 1's view) at the breach to a vista over the valley (looking
 // south, dam on the left, Johnstown on the right) while the water runs towards
 // West Point, hold briefly, then glide straight to Johnstown as the front gets there.
-const JOHNSTOWN = { center: [-78.917, 40.326], zoom: 14.85, bearing: 175.6, pitch: 25, elevation: 356.5 }; // almost overhead
+const JOHNSTOWN = { center: [-78.917, 40.326], zoom: 14, bearing: 175.6, pitch: 25, elevation: 356.5 }; // almost overhead
 // Centred on the river between Mineral Point and West Point. The pitch is
 // already halfway from the dam close-up to the final, near-overhead view.
 const VISTA = { center: [-78.8459, 40.378], zoom: 14.16, bearing: 175.6, pitch: (DAM_VIEW.pitch + JOHNSTOWN.pitch) / 2, elevation: 411 };
@@ -80,8 +80,8 @@ const FLOOD_SPEED = 0.06;     // simulated hours per second while the flood play
 // Camera calls with their own padding stack on top of the map's padding.
 const NO_PADDING = { top: 0, right: 0, bottom: 0, left: 0 };
 const CARD_PADDING = { top: 20, right: 20, bottom: 20, left: 320 };
-// With the toolbar, sidebar (361px, right) and layer panel (230px, left) showing.
-const TOOLS_PADDING = { top: 70, right: 390, bottom: 30, left: 390 }; // sidebar right; layer panel and card left (story 5)
+// With the toolbar, sidebar (406px, right) and layer panel (230px, left) showing.
+const TOOLS_PADDING = { top: 70, right: matchMedia("(max-width: 1199.98px)").matches ? 410 : 435, bottom: 30, left: 390 }; // sidebar right; layer panel and card left (story 5)
 
 // Impact layers (LAYER_GROUPS in map/core.js): direct (flooded facilities
 // and buildings) from step 2 on, indirect (loss of service) from step 3 on.
@@ -534,9 +534,9 @@ function facilityHtml(p) {
 // risk and All impacts. (The Direct and Indirect impacts sections were removed.)
 function sidebarHtml() {
   return `<div class="scroll">
-    <section>
-    <h2>Flood modeling</h2>
-    ${floodTables()}
+    <section class="scenario">
+    <h2>Dam failure</h2>
+    ${floodTables(n(Object.keys(ZONES).reduce((a, z) => a + app.zoneStats(+z).All_Collps, 0)))}
     </section>
     <section class="indirect" hidden></section></div>`;
 }
@@ -886,17 +886,7 @@ function allImpactsHtml(pending = false) {
       ${body(structureRows, `<tr class="total"><td>Total</td><td class="val-str-total" data-value="${n(sTot)}">${n(pending ? s1 : sTot)}</td></tr>`)}
     </table>
     ${addRow}
-    <h3>Monetary damages</h3>
-    <table class="cols">
-      ${body([
-        `<tr><td>Direct flood damage</td><td class="val-damage-direct">${formatUsd(mDirect)}</td></tr>`,
-        waits(tiers[1])
-          ? `<tr class="pending" hidden><td>Cascading indirect loss</td><td class="val-damage-indirect" data-value="${formatUsd(mIndirect)}"></td></tr>`
-          : `<tr><td>Cascading indirect loss</td><td class="val-damage-indirect">${formatUsd(mIndirect)}</td></tr>`
-      ], `<tr class="total"><td>Total damages</td><td class="val-damage-total" data-value="${formatUsd(mTotal)}">${formatUsd(pending ? mDirect : mTotal)}</td></tr>`)}
-    </table>
-    ${addRow}
-    <p class="note">Each building is counted once</p>
+    <p class="note">Each building is counted once.</p>
     ${SHOW_TIMELINE ? `<h3>Cascade timeline</h3>
     <ol class="cascade">${events.map(li).join("")}</ol>` : ""}
   </section>`;
@@ -972,7 +962,7 @@ function go(i) {
     document.querySelector(".card .head").hidden = i === 0;
     next.textContent = step.next;
     prev.hidden = i === 0;
-    startOver.hidden = i === 0;
+    startOver.hidden = i < 2; // not on the first two steps
   });
   syncIndirect();
   history.replaceState(null, "", `#${i + 1}`);

@@ -57,7 +57,7 @@
 
       --button-gap: 6px;
 
-      --sidebar-width: 432px;
+      --sidebar-width: 406px;
       --sidebar-padding: 16px;
     }
 
@@ -68,8 +68,8 @@
     body.instant * { transition: none !important; } /* step opened from the URL: tools just there */
     /* Layer panel top right; zoom control moves from top right to the right
        edge of the sidebar. */
-    .layer-panel { top: 58px; left: 16px; /* 10 px under the logo */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; z-index: 10; }
-    body.tools .layer-panel, .layer-panel.early { opacity: 1 !important; pointer-events: auto !important; z-index: 10 !important; }
+    .layer-panel { top: 58px; left: 16px; /* 10 px under the logo */ right: auto; opacity: 0; pointer-events: none; transition: opacity 0.6s; }
+    body.tools .layer-panel, .layer-panel.early { opacity: 1; pointer-events: auto; }
     body.tools .maplibregl-ctrl-top-right { right: var(--sidebar-width); left: auto; }
     /* Attribution left of the sidebar */
     body.tools .maplibregl-ctrl-bottom-right { right: var(--sidebar-width); }
@@ -192,7 +192,7 @@
     <div class="toolbar">
       <div class="audience button-group" role="group" aria-label="Audience">
         <button class="btn" data-variant="outline" data-size="sm" aria-pressed="true">USACE</button>
-        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false" onclick="fadeTo('./em/')" aria-label="Emergency Managers">EM</button>
+        <button class="btn" data-variant="outline" data-size="sm" aria-pressed="false" aria-label="Emergency Managers">EM</button><!-- goes to the EM interface (em/) -->
       </div>
       <button class="btn ask-agent" data-size="sm"><svg class="agent-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6.75H12M6 9.75H8.625M7.4955 14.853L6 15.75V13.5H4.5C3.90326 13.5 3.33097 13.2629 2.90901 12.841C2.48705 12.419 2.25 11.8467 2.25 11.25V5.25C2.25 4.65326 2.48705 4.08097 2.90901 3.65901C3.33097 3.23705 3.90326 3 4.5 3H13.5C14.0967 3 14.669 3.23705 15.091 3.65901C15.5129 4.08097 15.75 4.65326 15.75 5.25V8.25M10.5 15.75V12.75C10.5 12.3522 10.658 11.9706 10.9393 11.6893C11.2206 11.408 11.6022 11.25 12 11.25C12.3978 11.25 12.7794 11.408 13.0607 11.6893C13.342 11.9706 13.5 12.3522 13.5 12.75V15.75M10.5 14.25H13.5"/><path d="M15.75 11.25V15.75"/></svg>Ask AidEM agent</button>
     </div>
