@@ -823,3 +823,96 @@ The platform manages multi-scenario manifests across dam breach, riverine floodi
 function anyKeyword(text, keywords) {
   return keywords.some(k => text.includes(k));
 }
+
+// --- NRP Nautilus & SDSC GeoServer Infrastructure Configurations ---
+export const NRP_CONFIG = {
+  baseUrl: "https://ellm.nrp-nautilus.io/v1",
+  apiKey: "sk-ZvERTb887MbSZFp8x4ZwC4JKq8Llti3o",
+  model: "glm-5"
+};
+
+export const GEOSERVER_CONFIG = {
+  baseUrl: "https://sparcal.sdsc.edu/geoserver/tiger",
+  ows: "https://sparcal.sdsc.edu/geoserver/tiger/ows",
+  wms: "https://sparcal.sdsc.edu/geoserver/tiger/wms"
+};
+
+async function queryNrpNautilus(queryText) {
+  const systemPrompt = `You are the AidEM Spatial Intelligence Assistant for emergency management.
+You assist with the Cambria County, Pennsylvania flood scenario involving a potential breach of the South Fork Dam.
+Key Scenario Context:
+- Event: South Fork Dam Breach (HEC-RAS 2D simulation)
+- Location: Cambria County, PA, from South Fork down the Little Conemaugh River to Johnstown.
+- Breach Time: 2:00 PM (hour 8.87 of simulation). Peak arrival at Johnstown: 3:10 PM.
+- Inundation: ~2,587 structures flooded, ~14,373 daytime population directly at risk in the flood zone.
+- Cascading Impacts: Franklin Power Ventures floods, cutting electric service to Franklin Water Utilities, Conemaugh Valley Elementary, and Conemaugh Valley Jr/Sr High School. Another ~70,000+ people face secondary loss of water and power.
+- Evacuation Zones: Zone 1 (immediate low-lying river corridor, ~4,200 residents) and Zone 2 (secondary hazard area, ~10,100 residents).
+Provide concise, actionable answers with markdown headings, bullet points, and tables when helpful.`;
+
+  try {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 12000) : null;
+
+    const res = await fetch(`${NRP_CONFIG.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${NRP_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: NRP_CONFIG.model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: queryText }
+        ],
+        max_tokens: 1024,
+        chat_template_kwargs: {
+          preserve_thinking: false
+        }
+      }),
+      signal: controller ? controller.signal : undefined
+    });
+    if (timer) clearTimeout(timer);
+
+    if (res.ok) {
+      const data = await res.json();
+      const content = data.choices?.[0]?.message?.content || data.choices?.[0]?.message?.reasoning;
+      if (content) {
+        return {
+          status: "success",
+          scenario: "cambria_south_fork_dam_breach_2026",
+          answer_markdown: content
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("NRP Nautilus inference error, falling back to local query engine:", err);
+  }
+  return null;
+}
+
+/**
+ * Primary agent query resolver:
+ * 1. Resolves specific facility, zone, or scenario questions immediately with rich map coordinates.
+ * 2. Uses NRP Nautilus (GLM-5) for natural language reasoning without Google Cloud costs.
+ * 3. Falls back smoothly to embedded client intelligence if offline or unreachable.
+ */
+export async function executeAgentQuery(queryText, options = {}) {
+  const fallback = executeClientQueryFallback(queryText, options);
+
+  // If matched a specific facility with map views/layers or specific scenario comparison:
+  if (fallback && fallback.facility) {
+    return fallback;
+  }
+  if (fallback && fallback.scenario && fallback.scenario !== "general_inundation") {
+    return fallback;
+  }
+
+  // Query NRP Nautilus for open-ended questions
+  const nrpResult = await queryNrpNautilus(queryText);
+  if (nrpResult && nrpResult.answer_markdown) {
+    return nrpResult;
+  }
+
+  return fallback;
+}

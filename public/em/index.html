@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dam failure: emergency response planning | AidEM</title>
     <meta name="description" content="Plan the response to a dam failure: risk overview, flood timeline, emergency action plan and evacuation notices for emergency managers." />
-    <link rel="canonical" href="https://ufokn.github.io/aidem_prototype/em/" />
+    <link rel="canonical" href="https://ufokn.github.io/aidem_dec26/em/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="AidEM" />
     <meta property="og:title" content="Dam failure: emergency response planning | AidEM" />
     <meta property="og:description" content="Plan the response to a dam failure: risk overview, flood timeline, emergency action plan and evacuation notices for emergency managers." />
-    <meta property="og:url" content="https://ufokn.github.io/aidem_prototype/em/" />
-    <meta property="og:image" content="https://ufokn.github.io/aidem_prototype/social-preview.jpg" />
+    <meta property="og:url" content="https://ufokn.github.io/aidem_dec26/em/" />
+    <meta property="og:image" content="https://ufokn.github.io/aidem_dec26/social-preview.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="The AidEM Flood Tool: a map of a dam failure flood with flooded areas and lost services, beside estimated life loss and impacts." />
@@ -716,6 +716,9 @@
       .risk .when li[aria-selected="true"] {
         background: var(--surface-hover);
       }
+      .risk .when li.future {
+        opacity: 0.35;
+      }
       /* Bell, right of a selected facility row's first line */
       .risk .when .notify {
         display: none;
@@ -1385,7 +1388,7 @@
   </head>
   <body>
     <div id="loading" role="status" aria-label="Loading"><img src="../mark.svg" alt="" width="42" height="42">AidEM<span aria-hidden="true">Loading …</span></div>
-    <script>setTimeout(() => document.getElementById("loading")?.remove(), 20000); // should a script fail</script>
+    <script>setTimeout(() => document.getElementById("loading")?.remove(), 5000); // should a script fail</script>
     <div class="card">
       <div class="head">
         <p class="step"></p>
@@ -1444,7 +1447,7 @@
       // buildings by use, service areas, facilities and their links) and the
       // typical flood arrival per zone. Loaded before the map, so the report
       // renders while the map is still loading. Missing files come back null.
-      const [zoneData, impacts, useByTier, areas, facilities, facilityLinks, zoneArrival] =
+      const [zoneData, impacts, useByTier, areas, facilities, facilityLinks, zoneArrival, consequencesTimeSeries] =
         await Promise.all(
           [
             "evacuation_zones.geojson",
@@ -1454,6 +1457,7 @@
             "cascade_facilities.geojson",
             "cascade_links.geojson",
             "zone_arrival.json",
+            "consequences_timeseries.json",
           ].map((f) => loadData(f)),
         );
       const zones = (zoneData?.features ?? [])
@@ -1472,6 +1476,184 @@
       // Facility counts are never rounded (there are few and each one matters), nor is the structures likely to collapse figure
       const nFac = (v) => Math.round(v).toLocaleString("en-US");
       const first = (t) => impacts.buildings[t].first_affected;
+
+      function getConsequencesForTime(h) {
+        if (!consequencesTimeSeries || !consequencesTimeSeries.length) return null;
+        const clamped = Math.max(0, Math.min(18.0, Number.isFinite(h) ? h : (app?.time ?? 0)));
+        
+        let lower = consequencesTimeSeries[0];
+        let upper = consequencesTimeSeries[consequencesTimeSeries.length - 1];
+        for (let i = 0; i < consequencesTimeSeries.length - 1; i++) {
+          if (clamped >= consequencesTimeSeries[i].hours && clamped <= consequencesTimeSeries[i + 1].hours) {
+            lower = consequencesTimeSeries[i];
+            upper = consequencesTimeSeries[i + 1];
+            break;
+          }
+        }
+
+        const span = upper.hours - lower.hours;
+        const factor = span > 0 ? (clamped - lower.hours) / span : 0;
+        const lerp = (k) => Math.round((lower[k] ?? 0) + factor * ((upper[k] ?? 0) - (lower[k] ?? 0)));
+
+        return {
+          hours: clamped,
+          sim_time: factor < 0.5 ? lower.sim_time : upper.sim_time,
+          clock_display: factor < 0.5 ? lower.clock_display : upper.clock_display,
+          life_loss_0_2h: lerp("life_loss_0_2h"),
+          life_loss_2_6h: lerp("life_loss_2_6h"),
+          people_flooded: lerp("people_flooded"),
+          people_los: lerp("people_los"),
+          people_cascading_los: lerp("people_cascading_los"),
+          people_total: lerp("people_total"),
+          facilities_flooded: lerp("facilities_flooded"),
+          facilities_los: lerp("facilities_los"),
+          facilities_cascading_los: lerp("facilities_cascading_los"),
+          facilities_total: lerp("facilities_total"),
+          structures_flooded: lerp("structures_flooded"),
+          structures_los: lerp("structures_los"),
+          structures_cascading_los: lerp("structures_cascading_los"),
+          structures_total: lerp("structures_total"),
+          damages_direct_usd: (lower.damages_direct_usd ?? 0) + factor * ((upper.damages_direct_usd ?? 0) - (lower.damages_direct_usd ?? 0)),
+          damages_indirect_usd: (lower.damages_indirect_usd ?? 0) + factor * ((upper.damages_indirect_usd ?? 0) - (lower.damages_indirect_usd ?? 0)),
+          damages_total_usd: (lower.damages_total_usd ?? 0) + factor * ((upper.damages_total_usd ?? 0) - (lower.damages_total_usd ?? 0)),
+          zone1_people: lerp("zone1_people"),
+          zone1_life_loss_0_2h: lerp("zone1_life_loss_0_2h"),
+          zone1_life_loss_2_6h: lerp("zone1_life_loss_2_6h"),
+          zone1_buildings_flooded: lerp("zone1_buildings_flooded"),
+          zone1_facilities_flooded: lerp("zone1_facilities_flooded"),
+          zone2_people: lerp("zone2_people"),
+          zone2_life_loss_0_2h: lerp("zone2_life_loss_0_2h"),
+          zone2_life_loss_2_6h: lerp("zone2_life_loss_2_6h"),
+          zone2_buildings_flooded: lerp("zone2_buildings_flooded"),
+          zone2_facilities_flooded: lerp("zone2_facilities_flooded"),
+        };
+      }
+
+      function formatUsd(v) {
+        if (v == null || v === 0) return "$0";
+        if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+        if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
+        if (v >= 1e3) return `$${(v / 1e3).toFixed(0)}K`;
+        return `$${Math.round(v).toLocaleString("en-US")}`;
+      }
+
+      function updateEmDynamicValues(t) {
+        const cs = getConsequencesForTime(t);
+        if (!cs || !report) return;
+
+        // 1. Zone table cells (EAP page)
+        const z1p = report.querySelector(".val-z1-people");
+        if (z1p) z1p.textContent = n(cs.zone1_people);
+        const z1ll1 = report.querySelector(".val-z1-ll-0-2h");
+        if (z1ll1) z1ll1.textContent = n(cs.zone1_life_loss_0_2h);
+        const z1ll2 = report.querySelector(".val-z1-ll-2-6h");
+        if (z1ll2) z1ll2.textContent = n(cs.zone1_life_loss_2_6h);
+        const z1b = report.querySelector(".val-z1-bldg");
+        if (z1b) z1b.textContent = n(cs.zone1_buildings_flooded);
+        const z1f = report.querySelector(".val-z1-fac");
+        if (z1f) z1f.textContent = cs.zone1_facilities_flooded > 0 ? n(cs.zone1_facilities_flooded) : "–";
+
+        const z2p = report.querySelector(".val-z2-people");
+        if (z2p) z2p.textContent = n(cs.zone2_people);
+        const z2ll1 = report.querySelector(".val-z2-ll-0-2h");
+        if (z2ll1) z2ll1.textContent = n(cs.zone2_life_loss_0_2h);
+        const z2ll2 = report.querySelector(".val-z2-ll-2-6h");
+        if (z2ll2) z2ll2.textContent = n(cs.zone2_life_loss_2_6h);
+        const z2b = report.querySelector(".val-z2-bldg");
+        if (z2b) z2b.textContent = n(cs.zone2_buildings_flooded);
+        const z2f = report.querySelector(".val-z2-fac");
+        if (z2f) z2f.textContent = cs.zone2_facilities_flooded > 0 ? n(cs.zone2_facilities_flooded) : "–";
+
+        // 2. Overview lead paragraph
+        const elLeadP = report.querySelector(".val-em-lead-people");
+        if (elLeadP) elLeadP.textContent = n(cs.people_flooded);
+        const elLeadLos = report.querySelector(".val-em-lead-los");
+        if (elLeadLos) elLeadLos.textContent = n(cs.people_los + cs.people_cascading_los);
+        const elLeadLl = report.querySelector(".val-em-lead-ll");
+        if (elLeadLl) elLeadLl.textContent = n(cs.life_loss_0_2h);
+        const elLeadBldg = report.querySelector(".val-em-lead-bldg");
+        if (elLeadBldg) elLeadBldg.textContent = n(cs.structures_flooded);
+        const elLeadFac = report.querySelector(".val-em-lead-fac");
+        if (elLeadFac) elLeadFac.textContent = n(cs.facilities_flooded);
+
+        // 3. Risk / Impacts page (#3): Life loss
+        const elLl02 = report.querySelector(".val-em-ll-0-2h");
+        if (elLl02) elLl02.textContent = n(cs.life_loss_0_2h);
+        const elLl26 = report.querySelector(".val-em-ll-2-6h");
+        if (elLl26) elLl26.textContent = n(cs.life_loss_2_6h);
+
+        // Life loss bars
+        const maxLl = 900;
+        const pctA = Math.min(100, Math.max(0, (cs.life_loss_0_2h / maxLl) * 100));
+        const pctB = Math.min(100, Math.max(0, (cs.life_loss_2_6h / maxLl) * 100));
+        const barFirst = report.querySelector(".lives-bars .bar:not(.second)");
+        if (barFirst) barFirst.style.width = `${pctA}%`;
+        const barSecond = report.querySelector(".lives-bars .bar.second");
+        if (barSecond) barSecond.style.width = `${pctB}%`;
+
+        // 4. Risk / Impacts page (#3): Tiers and totals
+        const elPT1 = report.querySelector(".val-em-p-t1");
+        if (elPT1) elPT1.textContent = n(cs.people_flooded);
+        const elBT1 = report.querySelector(".val-em-b-t1");
+        if (elBT1) elBT1.textContent = n(cs.structures_flooded);
+        const elFT1 = report.querySelector(".val-em-f-t1");
+        if (elFT1) {
+          elFT1.textContent = cs.facilities_flooded > 0 ? n(cs.facilities_flooded) : "–";
+          elFT1.classList.toggle("none", cs.facilities_flooded <= 0);
+        }
+
+        const elPT2 = report.querySelector(".val-em-p-t2");
+        if (elPT2) elPT2.textContent = n(cs.people_los);
+        const elBT2 = report.querySelector(".val-em-b-t2");
+        if (elBT2) elBT2.textContent = n(cs.structures_los);
+        const elFT2 = report.querySelector(".val-em-f-t2");
+        if (elFT2) {
+          elFT2.textContent = cs.facilities_los > 0 ? n(cs.facilities_los) : "–";
+          elFT2.classList.toggle("none", cs.facilities_los <= 0);
+        }
+
+        const elPT3 = report.querySelector(".val-em-p-t3");
+        if (elPT3) elPT3.textContent = n(cs.people_cascading_los);
+        const elBT3 = report.querySelector(".val-em-b-t3");
+        if (elBT3) elBT3.textContent = n(cs.structures_cascading_los);
+        const elFT3 = report.querySelector(".val-em-f-t3");
+        if (elFT3) {
+          elFT3.textContent = cs.facilities_cascading_los > 0 ? n(cs.facilities_cascading_los) : "–";
+          elFT3.classList.toggle("none", cs.facilities_cascading_los <= 0);
+        }
+
+        const elPTot = report.querySelector(".val-em-p-total");
+        if (elPTot) elPTot.textContent = n(cs.people_total);
+        const elBTot = report.querySelector(".val-em-b-total");
+        if (elBTot) elBTot.textContent = n(cs.structures_total);
+        const elFTot = report.querySelector(".val-em-f-total");
+        if (elFTot) {
+          elFTot.textContent = cs.facilities_total > 0 ? n(cs.facilities_total) : "–";
+          elFTot.classList.toggle("none", cs.facilities_total <= 0);
+        }
+
+        // People bar flexes
+        const barT1 = report.querySelector(".bar-tier-1");
+        if (barT1) barT1.style.flex = String(Math.max(0, cs.people_flooded));
+        const barT2 = report.querySelector(".bar-tier-2");
+        if (barT2) barT2.style.flex = String(Math.max(0, cs.people_los));
+        const barT3 = report.querySelector(".bar-tier-3");
+        if (barT3) barT3.style.flex = String(Math.max(0, cs.people_cascading_los));
+
+        // 5. Monetary damages (Direct, Indirect, Total)
+        const elDamDirect = report.querySelector(".val-em-damage-direct");
+        if (elDamDirect) elDamDirect.textContent = formatUsd(cs.damages_direct_usd);
+        const elDamIndirect = report.querySelector(".val-em-damage-indirect");
+        if (elDamIndirect) elDamIndirect.textContent = formatUsd(cs.damages_indirect_usd);
+        const elDamTotal = report.querySelector(".val-em-damage-total");
+        if (elDamTotal) elDamTotal.textContent = formatUsd(cs.damages_total_usd);
+
+        // 6. Timeline list events fade based on current time
+        for (const li of report.querySelectorAll(".risk .when li[data-i]")) {
+          const ev = riskEvents[+li.dataset.i];
+          if (ev) li.classList.toggle("future", ev.h > (t ?? 18.0));
+        }
+      }
 
       // --- Pages: the overview, and one detail per heading (#flooding, ...)
       // Risk overview (draft): direct and indirect impacts on one page. People and
@@ -1538,7 +1720,10 @@
               (tier == null || p.tier === tier) &&
               (!kind || kindOf(p.type) === kind),
           ).length;
-          return `<td${c ? "" : ` class="none"`}>${c ? nFac(c) : "–"}</td>`;
+          const cls = !kind ? (tier == null ? "val-em-f-total" : `val-em-f-t${tier}`) : "";
+          const noneCls = c ? "" : " none";
+          const classAttr = (cls || noneCls) ? ` class="${(cls + noneCls).trim()}"` : "";
+          return `<td${classAttr}>${c ? nFac(c) : "–"}</td>`;
         };
         const people = tiers.reduce((a, t) => a + t.pop_day, 0);
         const indirect = tiers[1].pop_day + tiers[2].pop_day;
@@ -1664,16 +1849,20 @@
         return `<div class="risk">
         <h3>Estimated life loss</h3>
         <div class="lives-bars" role="img" aria-label="Direct life loss: ${n(sum("LL_D_Min"))} with 0 to 2 hours of warning, ${n(sum("LL_D_Amp"))} with 2 to 6 hours">
-          <div class="lbl"><span>Direct, with 0\u202F–\u202F2 h warning</span><b>${n(sum("LL_D_Min"))}</b></div>
-          <div class="track"><div class="bar" style="width:100%"></div></div>
-          <div class="track"><div class="bar second" style="width:${(100 * sum("LL_D_Amp")) / sum("LL_D_Min")}%"></div></div>
-          <div class="lbl"><span>Direct, with 2\u202F–\u202F6 h warning</span><b>${n(sum("LL_D_Amp"))}</b></div>
+          <div class="lbl"><span>Direct, with 0\u202F–\u202F2 h warning</span><b class="val-em-ll-0-2h">${n(sum("LL_D_Min"))}</b></div>
+          <div class="track"><div class="bar bar-first" style="width:100%"></div></div>
+          <div class="track"><div class="bar second bar-second" style="width:${(100 * sum("LL_D_Amp")) / sum("LL_D_Min")}%"></div></div>
+          <div class="lbl"><span>Direct, with 2\u202F–\u202F6 h warning</span><b class="val-em-ll-2-6h">${n(sum("LL_D_Amp"))}</b></div>
         </div>
         <table class="tiers">
           <tr><td>Indirect</td><td>${n(sum("Ind_LL"))}</td></tr>
         </table>
         <h3>Estimated impacts</h3>
-        <div class="bar" role="img" aria-label="People affected by tier">${tiers.map((t) => `<span style="flex:${t.pop_day}; background:${IMPACT_TIERS[t.i].color}" title="${IMPACT_TIERS[t.i].label}: ${n(t.pop_day)} people"></span>`).join("")}</div>
+        <div class="bar" role="img" aria-label="People affected by tier">
+          <span class="bar-tier-1" style="flex:${tiers[0].pop_day}; background:${IMPACT_TIERS[tiers[0].i].color}" title="${IMPACT_TIERS[tiers[0].i].label}: ${n(tiers[0].pop_day)} people"></span>
+          <span class="bar-tier-2" style="flex:${tiers[1].pop_day}; background:${IMPACT_TIERS[tiers[1].i].color}" title="${IMPACT_TIERS[tiers[1].i].label}: ${n(tiers[1].pop_day)} people"></span>
+          <span class="bar-tier-3" style="flex:${tiers[2].pop_day}; background:${IMPACT_TIERS[tiers[2].i].color}" title="${IMPACT_TIERS[tiers[2].i].label}: ${n(tiers[2].pop_day)} people"></span>
+        </div>
         <table class="tiers">
           <tr><th></th><th>People</th><th>Buildings</th><th>Critical facilities</th></tr>
           ${tiers
@@ -1687,7 +1876,7 @@
                 last = words.pop();
               const label = `${words.join(" ")}${words.length ? " " : ""}<span class="nowrap">${last}${toggle}</span>`;
               return (
-                `<tr${tierUses ? ` data-tier="${t.key}" class="opens"` : ""}><td><i style="${swatch(t.i)}"></i>${label}${t.how ? `<span class="how">${t.how}</span>` : ""}</td><td>${n(t.pop_day)}</td><td>${n(t.count)}</td>${facCell(t.i)}</tr>` +
+                `<tr${tierUses ? ` data-tier="${t.key}" class="opens"` : ""}><td><i style="${swatch(t.i)}"></i>${label}${t.how ? `<span class="how">${t.how}</span>` : ""}</td><td class="val-em-p-t${t.i}">${n(t.pop_day)}</td><td class="val-em-b-t${t.i}">${n(t.count)}</td>${facCell(t.i)}</tr>` +
                 (tierUses ?? [])
                   .map(
                     (u) =>
@@ -1701,9 +1890,15 @@
               );
             })
             .join("")}
-          <tr class="total"><td>Total</td><td>${n(people)}</td><td>${n(tiers.reduce((a, t) => a + t.count, 0))}</td>${facCell(null)}</tr>
+          <tr class="total"><td>Total</td><td class="val-em-p-total">${n(people)}</td><td class="val-em-b-total">${n(tiers.reduce((a, t) => a + t.count, 0))}</td>${facCell(null)}</tr>
         </table>
         <p class="note">Each building is counted once.</p>
+        <h3>Monetary damages</h3>
+        <table class="tiers">
+          <tr><td>Direct flood damage</td><td class="val-em-damage-direct">$0</td></tr>
+          <tr><td>Cascading indirect loss</td><td class="val-em-damage-indirect">$0</td></tr>
+          <tr class="total"><td>Total damages</td><td class="val-em-damage-total">$0</td></tr>
+        </table>
         <h3>Flood timeline</h3>
         <ol class="when">${events.map(li).join("")}</ol>
       </div>`;
@@ -1768,15 +1963,15 @@
       // Two groups, each under a small subheading (a row without a value)
       const ZONE_ROWS = [
         ["People at risk"],
-        ["People", (p) => n(p.PAR_Day)],
-        ["Life loss (0\u202F–\u202F2 h warning)", (p) => n(p.LL_D_Min)],
-        ["Life loss (2\u202F–\u202F6 h warning)", (p) => n(p.LL_D_Amp)],
+        ["People", (p) => `<span class="val-z${p.Zone}-people">${n(p.PAR_Day)}</span>`],
+        ["Life loss (0\u202F–\u202F2 h warning)", (p) => `<span class="val-z${p.Zone}-ll-0-2h">${n(p.LL_D_Min)}</span>`],
+        ["Life loss (2\u202F–\u202F6 h warning)", (p) => `<span class="val-z${p.Zone}-ll-2-6h">${n(p.LL_D_Amp)}</span>`],
         ["Indirect life loss", (p) => n(p.Ind_LL)],
         ["Impacted structures"],
         ["Typical flood arrival", (p) => arrivalClock(p.arrival)],
         ["Typical depth", (p) => `${p.Depth_lowq}\u202F–\u202F${p.Depth_uppq} ft`],
-        ["Buildings flooded", (p) => n(p.All_Struct)],
-        ["Critical facilities", (p) => nFac(p.Crt_Struct)],
+        ["Buildings flooded", (p) => `<span class="val-z${p.Zone}-bldg">${n(p.All_Struct)}</span>`],
+        ["Critical facilities", (p) => `<span class="val-z${p.Zone}-fac">${nFac(p.Crt_Struct)}</span>`],
         ["Likely to collapse", (p) => n(p.All_Collps)],
       ];
       // The upload box once the EAP is in: greyed out, with the file
@@ -1842,8 +2037,8 @@
       const label = (s) => `<span class="label">${s.label}</span>`;
       const overviewHtml = () => `
       <header><p class="shared">Report shared by USACE today</p><h1>South Fork Dam: Planning for dam failure</h1></header>
-      <p class="lead">If South Fork Dam breaches, about ${n(sum("PAR_Day"))} people will be directly in the flood zone.${impacts ? ` Another ${n(first("secondary").pop_day + first("tertiary").pop_day)} will lose power, drinking water, schooling or hospital care, because a facility they rely on fails.` : ""} With little warning, a daytime dam breach could cost around ${n(sum("LL_D_Min"))} lives.</p>
-      <p class="lead">${n(sum("All_Struct"))} buildings will be in the flood zone, ${nFac(sum("Crt_Struct"))} of them critical facilities.</p>
+      <p class="lead">If South Fork Dam breaches, about <span class="val-em-lead-people">${n(sum("PAR_Day"))}</span> people will be directly in the flood zone.${impacts ? ` Another <span class="val-em-lead-los">${n(first("secondary").pop_day + first("tertiary").pop_day)}</span> will lose power, drinking water, schooling or hospital care, because a facility they rely on fails.` : ""} With little warning, a daytime dam breach could cost around <span class="val-em-lead-ll">${n(sum("LL_D_Min"))}</span> lives.</p>
+      <p class="lead"><span class="val-em-lead-bldg">${n(sum("All_Struct"))}</span> buildings will be in the flood zone, <span class="val-em-lead-fac">${nFac(sum("Crt_Struct"))}</span> of them critical facilities.</p>
       ${[...new Set(SECTIONS.map((s) => s.group))]
         .map(
           (g) => `<section class="group">
@@ -2508,6 +2703,7 @@
         report.append(agent.element);
         report.scrollTop = 0;
         if (page === "risk" && riskRow != null) markRiskRow(riskRow, false);
+        updateEmDynamicValues(app?.time ?? 18.0);
         syncMap();
         if (swipe)
           report.animate(
@@ -2524,8 +2720,8 @@
           page: null,
           next: "Next →",
           text: [
-            "USACE has great data, but no authority to warn the public.",
-            "Local emergency managers do, but most aren’t trained to interpret flood data and have few resources for disaster planning and mitigation.",
+            "USACE has state-of-the art models, detailed data, and decades of experience in flood risk analysis, but no authority to directly warn the public.",
+            "Local emergency managers have critical local knowledge, but are pressed to make rapid decisions with complex and incomplete information.",
           ],
         },
         {
@@ -2536,7 +2732,6 @@
             "With AidEM, emergency managers get an accessible summary of the potential flood.",
           ],
         },
-        // Draft text (not the user's)
         {
           title: "Impacts",
           page: "risk",
@@ -2591,13 +2786,23 @@
       }
       function syncCard() {
         const st = STEPS[step];
+        const isLast = step === STEPS.length - 1;
         cardUi.change(() => {
           card.querySelector(".step").textContent = st.title;
           card.querySelector(".content").innerHTML = st.text
             .map((t) => `<p>${t}</p>`)
             .join("");
-          card.querySelector(".next").textContent = st.next ?? "";
-          card.querySelector(".next").hidden = !st.next;
+          const nextBtn = card.querySelector(".next");
+          const ghostStartOver = card.querySelector(".start-over");
+          if (isLast) {
+            nextBtn.textContent = "Start over";
+            nextBtn.hidden = false;
+            if (ghostStartOver) ghostStartOver.hidden = true;
+          } else {
+            nextBtn.textContent = st.next ?? "";
+            nextBtn.hidden = !st.next;
+            if (ghostStartOver) ghostStartOver.hidden = false;
+          }
         });
       }
       addEventListener("hashchange", goStep);
@@ -2609,17 +2814,21 @@
         location.hash = step + 2;
       }
       card.querySelector(".next").addEventListener("click", () => {
-        if (STEPS[step].page === "eap" && !uploaded)
+        if (step === STEPS.length - 1) {
+          fadeTo("../#1");
+        } else if (STEPS[step].page === "eap" && !uploaded) {
           upload(); // the EAP first
-        else if (step < STEPS.length - 1) advance();
+        } else if (step < STEPS.length - 1) {
+          advance();
+        }
       });
       card.querySelector(".prev").addEventListener("click", () => {
-        if (step === 0) location.href = "../#5";
+        if (step === 0) fadeTo("../#5");
         else location.hash = step;
       });
       card
         .querySelector(".start-over")
-        .addEventListener("click", () => (location.href = "../#1"));
+        .addEventListener("click", () => fadeTo("../#1"));
 
       // --- Map: each page shows its own layers: the overview story 5's end
       // state (max depth, direct and indirect impacts, the whole area); flooding the flood layers alone, picked in the panel; direct impacts the
@@ -2699,7 +2908,11 @@
           b.setAttribute("aria-pressed", b.dataset.flood === id);
         placeLegend();
       });
+      app.on("time", (t) => {
+        updateEmDynamicValues(t);
+      });
       syncMap();
+      updateEmDynamicValues(app.time);
       reveal(app.map);
 
       // A facility picked in the risk timeline: zoom to it, the facilities it depends on

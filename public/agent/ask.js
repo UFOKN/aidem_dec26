@@ -1,7 +1,7 @@
 // The question field and the agent's window. The field types example questions
 // (prompts) until the reader takes over; the window shows the answers of
 // engine.js. Anything typed goes through textContent or esc().
-import { executeClientQueryFallback as query } from "./engine.js";
+import { executeAgentQuery as query } from "./engine.js";
 
 const TITLE = "AidEM Spatial Intelligence Assistant";
 const SEND = `<svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15V1M1 5l4-4 4 4"/></svg>`;
@@ -280,24 +280,26 @@ export function createAgent({ prompts, container, onAnswer, onClose }) {
     answer.querySelectorAll(":scope > :not(ul, ol), li").forEach((node, i) => enter(node, start + i * 80));
     return start;
   }
-  function ask(text) {
+  async function ask(text) {
     const question = el(`<p class="question"></p>`);
     question.textContent = text;
-    const answer = el(`<div class="answer"></div>`);
-    let result = null;
-    try {
-      result = query(text);
-      answer.innerHTML = toHtml(result.answer_markdown);
-    } catch (err) {
-      console.error(err);
-      answer.textContent = "The question couldn’t be answered. Try another one.";
-    }
+    const answer = el(`<div class="answer"><em>Analyzing spatial data and querying AidEM spatial engine...</em></div>`);
     const wait = panel.hidden || leaving ? SLIDE : 0;
     open();
     suggestions.remove();
     messages.append(question, answer);
     messages.scrollTop = question.offsetTop - messages.offsetTop - 16;
     panel.focus({ preventScroll: true });
+
+    let result = null;
+    try {
+      result = await query(text);
+      answer.innerHTML = toHtml(result.answer_markdown);
+    } catch (err) {
+      console.error(err);
+      answer.textContent = "The question couldn’t be answered. Try another one.";
+    }
+
     const start = reveal(question, answer, wait);
     clearTimeout(answering);
     if (result) answering = setTimeout(() => onAnswer?.(result), start);

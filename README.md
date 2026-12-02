@@ -1,11 +1,25 @@
-# AidEM map prototype
+# AidEM (December 2026 Demo) · aidem_dec26
 
-MapLibre GL JS + PMTiles, served as static files from `public/`.
+Standalone, static web demo of **AidEM (AI-Driven Emergency Management)** hosted at:
+**[https://ufokn.github.io/aidem_dec26/](https://ufokn.github.io/aidem_dec26/)**  
+*(EM Flow: [https://ufokn.github.io/aidem_dec26/em/](https://ufokn.github.io/aidem_dec26/em/))*
 
-## Setup
+This version operates completely without Google Cloud backend infrastructure (BigQuery / Cloud Run), reading static PMTiles and GeoJSON data directly and connecting to:
+- **NRP Nautilus (SDSC / Nautilus)** for spatial AI queries: `https://ellm.nrp-nautilus.io/v1` (GLM-5)
+- **SDSC GeoServer** for open geospatial layers: `https://sparcal.sdsc.edu/geoserver/tiger`
+
+### Key Enhancements over aidem_prototype:
+1. **Robust Slider Knob & Play/Pause Management**: Instant pause response on knob dragging and button clicks, continuous seamless playback past 3:10 PM down the valley, and resilient state synchronization.
+2. **Timeline Live Number Updates**: Dynamic interpolation of consequences time-series across both USACE sidebar and EM Impacts table as the time slider advances.
+3. **Aligned Guide Box Wording**: Aligned Step 1 copy highlighting USACE modeling authority vs. Local Emergency Manager decisions, plus collaboration and evacuation notice copy.
+4. **NRP-Powered Ask AidEM Agent**: Live AI assistance using SDSC Nautilus GLM-5 with instant client-side fallback for key facilities and scenarios.
+
+## Setup & Local Server
 
 ```bash
-brew install pmtiles uv
+cd public && python3 -m http.server 8089
+# or
+./script/server
 ```
 
 ## Data pipeline

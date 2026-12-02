@@ -1,5 +1,5 @@
 {
-  "name": "aidem-map-prototype",
+  "name": "aidem_dec26",
   "private": true,
   "scripts": {
     "data": "uv run scripts/build_data.py",

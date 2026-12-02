@@ -8,16 +8,11 @@
 //   app.setTime(9.5);                // flood advance clock, hours since start
 //   app.play({ to: 12, speed: 1 });  // animate the clock
 //   app.setLayer("evac", true);      // see LAYER_GROUPS
-//   app.selectZone(2);               // focus a zone (null clears)
-//   app.selectFacility(name);        // a facility and its cascade (null clears)
+//   app.selectZone(2);               // outline a zone (null clears)
 //   app.map.flyTo({ ... });          // plain MapLibre for everything else
-//   app.on("time", (t) => ...);      // events: time, play, flood, zone, layer, facility
+//   app.on("time", (t) => ...);      // events: time, play, flood, zone, layer
 //
-// The app object is the single owner of map state (flood layer, clock, layer
-// groups, selected zone and facility). Pages change it only through the API
-// and follow it through the events, so a panel and the page's own code never
-// disagree. Data paths resolve relative to this file, so pages can live in any
-// folder; loadData() fetches from the same data folder.
+// Data paths resolve relative to this file, so pages can live in any folder.
 
 import * as maplibregl from "https://cdn.jsdelivr.net/npm/maplibre-gl@6.15.0/dist/maplibre-gl.mjs";
 import * as pmtiles from "https://cdn.jsdelivr.net/npm/pmtiles@4.5.0/+esm";
@@ -25,8 +20,9 @@ import * as basemaps from "https://cdn.jsdelivr.net/npm/@protomaps/basemaps@5.7.
 
 export { maplibregl };
 
-const DATA = new URL("../data/", import.meta.url).href;
-const ASSETS = new URL("../assets/", import.meta.url).href;
+const BASE = import.meta.url.replace(/\/map\/core\.js(?:[?#].*)?$/, "/");
+const DATA = BASE + "data/";
+const ASSETS = BASE + "assets/";
 const FLAVOR = "white";
 
 maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
@@ -126,14 +122,12 @@ export const LAYER_GROUPS = {
 };
 // Each facility layer has an icon layer on top (see FACILITY_ICONS).
 for (const g of ["directImpacts", "indirectImpacts"]) LAYER_GROUPS[g].push(...LAYER_GROUPS[g].filter((id) => id.startsWith("cascade-facilities-")).map((id) => `${id}-icon`));
-// Every facility, whatever its tier, without the impact buildings (EM notices page)
-LAYER_GROUPS.facilities = ["directImpacts", "indirectImpacts"].flatMap((g) => LAYER_GROUPS[g].filter((id) => id.startsWith("cascade-facilities-")));
-const OFF_BY_DEFAULT = ["directImpacts", "indirectImpacts", "facilities"];
+const OFF_BY_DEFAULT = ["directImpacts", "indirectImpacts"];
 
 // Facility icons (Figma: AidEM, 422:1274 energy, 422:1277 school, 422:1281
 // hospital): a white glyph (422:1308-1310, drawn from these SVG paths) over the
 // facility's circle, which keeps its status colour. Types without an icon
-// stay a plain circle. The water drop has no Figma icon yet (Nov 2026).
+// stay a plain circle.
 export const FACILITY_ICONS = {
   water: { types: ["Water Treatment"], w: 10.5, h: 14, d: "M5.25 0C5.25 0 0 6.1 0 9.1C0 11.8 2.35 14 5.25 14C8.15 14 10.5 11.8 10.5 9.1C10.5 6.1 5.25 0 5.25 0Z" },
   energy: { types: ["Electric Power Generation", "Electric Substations"], w: 11.55, h: 14.85, d: "M6.6 0V5.775H11.55L4.95 14.85V9.075H0L6.6 0Z" },
@@ -166,6 +160,11 @@ const FACILITY_LAYERS = ["cascade-facilities-direct", "cascade-facilities-indire
 // water for buildings), 2 secondary (lost a service from a failed facility),
 // 3 tertiary (lost a service from a facility that failed in tier 2).
 // Buildings are shown in their first tier only.
+/** Change tier colours or labels for one page (to try a scheme on one story).
+ * Call before createMap: the map's layers read the tiers when built. */
+export function setImpactTiers(tiers) {
+  for (const [t, v] of Object.entries(tiers)) Object.assign(IMPACT_TIERS[t], v);
+}
 export const IMPACT_TIERS = {
   // Darkest at the flood (plum, so it stays apart from the pink tier 2 for
   // colour-blind readers too); tier 3's light amber has a dark outline that
@@ -175,8 +174,13 @@ export const IMPACT_TIERS = {
   2: { label: "Loss of service", note: "Depends on a flooded facility", color: "#d6336c" },
   3: { label: "Cascading loss of service", note: "Depends on dry facility that lost service", color: "#f39c12", stroke: "#9a5b00" },
 };
-// Service areas are never drawn; their data gives the buildings and people
-// per facility and the overview bounds.
+// Colours of the failed utilities, by what they provide (legend only; the
+// cascade arrows are black).
+// Service areas themselves are never drawn; their data still gives the
+// buildings and people per facility and the story's overview bounds.
+export const UTILITY_AREAS = {
+  "Electric Power Generation": { label: "Power (hypothetical plant)", color: "#6a1b9a" },
+};
 const tierColor = (prop) => ["match", ["get", prop], ...Object.entries(IMPACT_TIERS).flatMap(([t, v]) => [+t, v.color]), "#999"];
 // Darker shades of the tier colours (k: the share of each channel kept), for hovered and pressed facilities
 const tierColorDarker = (prop, k) => ["match", ["get", prop], ...Object.entries(IMPACT_TIERS).flatMap(([t, v]) => [+t, darken(v.color, k)]), darken("#999999", k)];
@@ -203,8 +207,8 @@ const DIM_OPACITY = 0.08;
 const hiddenOr = (dimmed, normal) => ["case", ["boolean", ["feature-state", "hidden"], false], 0, ["boolean", ["feature-state", "dim"], false], dimmed, normal];
 const towardsDim = (v, k) => v + (DIM_OPACITY - v) * k;
 const IMPACT_OPACITY = 0.75;
-// Both impact building layers (indirect and flooded) use this
 const indirectOpacity = (k = 1) => hiddenOr(towardsDim(IMPACT_OPACITY, k), IMPACT_OPACITY);
+const floodedOpacity = indirectOpacity;
 const FACILITY_PENDING = "#808080"; // facilities not yet affected (flood advance)
 
 // Modern dam (built by the pipeline, see DAM_* in scripts/build_data.py),
@@ -217,6 +221,7 @@ const WATER_LABEL = "#08519c"; // same blue ramp as WATER, dark
 // paths stay visible through the flood.
 const RIVER_LINE = "#2171b5";
 
+// Hours as H:MM.
 // Clock times. The scenario's dam breach is at 2:00 PM, so overtopping
 // (model hour 0) starts at 5:10 AM. clock() takes model hours (since
 // overtopping) and writes "5:10 AM", "2:00 PM"; use it for every time shown.
@@ -239,11 +244,9 @@ export function zonePopupHtml(p) {
       <tbody>
         <tr><th>Structures flooded</th><td>${fmt(p.All_Struct)}</td></tr>
         <tr><th>&nbsp; of which critical</th><td>${fmt(p.Crt_Struct)}</td></tr>
-        <tr><th>Likely to collapse</th><td>${fmt(p.All_Collps)}</td></tr>
-        <tr><th>&nbsp; of which critical</th><td>${fmt(p.Crt_Collps)}</td></tr>
       </tbody>
       <tbody>
-        <tr><th>Population at risk</th><td>${fmt(p.PAR_Day)}</td></tr>
+        <tr><th>Population at Risk (PAR)</th><td>${fmt(p.PAR_Day)}</td></tr>
       </tbody>
     </table>
     <table style="margin-top:8px">
@@ -278,6 +281,9 @@ const FACILITY_NAMES = {
   "FOREST HILLS JSHS": "Forest Hills Junior/Senior High School",
   "GREATER JOHNSTOWN SHS": "Greater Johnstown Senior High School",
   "GREATER JOHNSTOWN SCHOOL DISTRICT'S CYBE": "Greater Johnstown School District cyber school",
+  "CONEMAUGH VALLEY EL SCH": "Conemaugh Valley Elementary School",
+  "CONEMAUGH VALLEY JSHS": "Conemaugh Valley JSHS",
+  "FRANKLIN MEMORIAL MEDICAL CENTER": "Franklin Memorial Medical Center",
 };
 export function facilityName(s) {
   if (FACILITY_NAMES[s]) return FACILITY_NAMES[s];
@@ -287,6 +293,27 @@ export function facilityName(s) {
     .replace(/\b(Jshs|Shs|Ms|Hs|Ctc|Ems|Llc|Inc)\b/g, (w) => ({ Jshs: "JSHS", Shs: "SHS", Ms: "MS", Hs: "HS", Ctc: "CTC", Ems: "EMS", Llc: "LLC", Inc: "Inc" })[w])
     .replace(/\bEl Sch\b/g, "Elementary School").replace(/\bSch\b/g, "School")
     .replace(/\bTwp\b/g, "Township").replace(/\bDlp\b/g, "DLP");
+}
+
+export function facilityPopupHtml(p, links = []) {
+  const out = links.filter((l) => l.from === p.name);
+  const takesOut = out.length
+    ? `<tr><th>Takes out</th><td>${out.length} ${out.length === 1 ? "facility" : "facilities"} (${out[0].service})<br><span class="cause">arrows on the map</span></td></tr>`
+    : "";
+  const tier = IMPACT_TIERS[p.tier];
+  const when = impactClock(p.impact_h);
+  const what = p.tier === 1
+    ? `Flooded, ${p.depth_ft} ft deep`
+    : `Loses ${p.services}<br><span class="cause">from ${p.causes}</span>`;
+  return `
+    <h3><i style="background:${tier.color}"></i>${facilityName(p.name)}</h3>
+    <div class="trigger">${p.type}</div>
+    <table><tbody>
+      <tr><th>${tier.label}</th><td>${what}</td></tr>
+      <tr><th>Offline</th><td>${when ?? "no time"}</td></tr>
+      ${takesOut}
+    </tbody></table>
+    ${p.impact_h != null && p.impact_h < 0 ? `<div class="note">Before the breach: from the river flows the model starts with.</div>` : ""}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -300,40 +327,74 @@ export function facilityName(s) {
  * @param {object} [opts.layers]            initial visibility per LAYER_GROUPS name, e.g. { buildings: false }
  * @param {boolean|string} [opts.zonePopup=true]   click a zone for its impact summary;
  *   "select" selects it without the popup (the page shows the details)
+ * @param {boolean} [opts.facilityPopup=true] click a facility for a popup; false leaves the details
+ *   to the page (listen to the "facility" event, look up with app.facilityInfo(name))
  * @param {boolean} [opts.controls=true]    zoom/compass and scale controls
  * @param {boolean} [opts.compass=true]     the compass (rotation) button in the zoom control
  * @param {boolean} [opts.rotate=true]      false: the reader can't change the bearing (no right-drag, two-finger twist or keyboard rotation)
  * @param {boolean} [opts.tooltips=true]    the flood value under the cursor (depth, velocity, arrival)
- * @param {boolean} [opts.facilityClick=true] click a facility to select it (pages show the details:
- *   listen to the "facility" event, look up with app.facilityInfo(name)); a click elsewhere clears it
+ * @param {boolean} [opts.facilityClick=true] click a facility to select it (and open its popup)
  * @param {boolean} [opts.facilityNames=true] hovering a facility shows its name and what happens to it, not the flood value
  * @param {boolean|number} [opts.terrain=false]  3D terrain; a number sets the exaggeration
  * @param {object} [opts.mapOptions]        passed through to maplibregl.Map
  */
+// Scale bar after the Figma design: a black and a white segment with the
+// distances above them, in miles (feet when zoomed in). Measured across the
+// middle of the map, like MapLibre's own ScaleControl.
+class ScaleBar {
+  constructor({ maxWidth = 160 } = {}) {
+    this.maxWidth = maxWidth;
+  }
+  onAdd(map) {
+    this.map = map;
+    this.el = document.createElement("div");
+    this.el.className = "maplibregl-ctrl scale-bar";
+    this.update = () => this.render();
+    map.on("move", this.update);
+    this.render();
+    return this.el;
+  }
+  onRemove() {
+    this.map.off("move", this.update);
+    this.el.remove();
+  }
+  render() {
+    const map = this.map;
+    const y = map.getContainer().clientHeight / 2;
+    const feet = map.unproject([0, y]).distanceTo(map.unproject([this.maxWidth, y])) * 3.28084;
+    const [unit, total] = feet >= 2640 ? ["mi", feet / 5280] : ["ft", feet];
+    const p = 10 ** Math.floor(Math.log10(total));
+    const nice = (total / p >= 5 ? 5 : total / p >= 2 ? 2 : 1) * p;
+    const num = (v) => String(+v.toFixed(2));
+    this.el.style.width = `${Math.round((this.maxWidth * nice) / total)}px`;
+    this.el.innerHTML = `<div class="labels"><span>0</span><span>${num(nice / 2)}</span><span>${num(nice)} ${unit}</span></div><div class="bar"><i></i><i></i></div>`;
+  }
+}
+
 export async function createMap(opts) {
   const {
     container, hash = false, flood = "depth_max", layers = {},
-    zonePopup = true, controls = true, terrain = false, mapOptions = {},
+    zonePopup = true, facilityPopup: useFacilityPopup = true, controls = true, terrain = false, mapOptions = {},
     compass = true, rotate = true, tooltips = true, facilityClick = true, facilityNames = true,
   } = opts;
 
   const empty = { type: "FeatureCollection", features: [] };
-  // The rasters and zones are required; the cascade files are optional (the map works without them).
-  const required = (file) => fetch(DATA + file).then((r) => r.json());
-  const [domain, rasters, zones, impactAreas, impactBuildings, impactFacilities, impactLinks, zoneArrival] = await Promise.all([
-    required("domain.json"),
-    required("rasters.json"),
-    required("evacuation_zones.geojson"),
-    ...["cascade_service_areas.geojson", "cascade_buildings.geojson", "cascade_facilities.geojson", "cascade_links.geojson"].map((f) => loadData(f, empty)),
-    loadData("zone_arrival.json", {}), // typical flood arrival per zone (build_zone_arrival)
+  const [domain, rasters, zones, impactAreas, impactBuildings, impactFacilities, impactLinks] = await Promise.all([
+    fetch(DATA + "domain.json").then((r) => r.json()),
+    fetch(DATA + "rasters.json").then((r) => r.json()),
+    fetch(DATA + "evacuation_zones.geojson").then((r) => r.json()),
+    fetch(DATA + "cascade_service_areas.geojson").then((r) => (r.ok ? r.json() : empty)).catch(() => empty),
+    fetch(DATA + "cascade_buildings.geojson").then((r) => (r.ok ? r.json() : empty)).catch(() => empty),
+    fetch(DATA + "cascade_facilities.geojson").then((r) => (r.ok ? r.json() : empty)).catch(() => empty),
+    fetch(DATA + "cascade_links.geojson").then((r) => (r.ok ? r.json() : empty)).catch(() => empty),
   ]);
+  // Typical flood arrival per zone, from the flood raster (build_zone_arrival)
+  const zoneArrival = await fetch(DATA + "zone_arrival.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   for (const f of zones.features) f.properties.arrival = zoneArrival[f.properties.Zone];
   let selectedFacility = null;
   const linksOf = (name) => impactLinks.features.map((f) => f.properties).filter((l) => l.from === name || l.to === name);
-  // A facility and every facility its failure goes back to (upstreamOf) or
-  // leads on to (downstreamOf)
   const chainOf = (name, near, far) => {
-    const names = new Set([name]); // a Set loop also visits what's added during it
+    const names = new Set([name]);
     for (const n of names) for (const f of impactLinks.features) if (f.properties[near] === n) names.add(f.properties[far]);
     return names;
   };
@@ -359,13 +420,6 @@ export async function createMap(opts) {
   const flavor = { ...basemaps.namedFlavor(FLAVOR), water: WATER, ocean_label: WATER_LABEL };
   // The basemap's sparse OSM buildings are replaced with Overture footprints.
   const baseLayers = basemaps.layers("protomaps", flavor, { lang: "en" }).filter((l) => l.id !== "buildings");
-  // Street names without the white outline, in black at the opacity of the flavor's greys,
-  // so they also read on the dark water; river names set a little tighter.
-  const STREET_LABELS = { roads_labels_minor: 0.33, roads_labels_major: 0.4 };
-  for (const l of baseLayers) {
-    if (l.id in STREET_LABELS) l.paint = { ...l.paint, "text-color": `rgba(0,0,0,${STREET_LABELS[l.id]})`, "text-halo-width": 0 };
-    if (l.id === "water_waterway_label") l.layout = { ...l.layout, "text-letter-spacing": 0.05 };
-  }
   // Hillshade goes on land/landuse, under water, roads and buildings.
   const firstWater = baseLayers.findIndex((l) => l.id.startsWith("water"));
   // Data layers go below the first basemap label layer.
@@ -381,7 +435,7 @@ export async function createMap(opts) {
   for (const [id, r] of Object.entries(rasters)) {
     rasterSources[id] = {
       type: "raster-dem",
-      url: "pmtiles://" + new URL(r.url, new URL("../", import.meta.url)).href,
+      url: "pmtiles://" + new URL(r.url, BASE).href,
       encoding: r.encoding,
       redFactor: r.redFactor,
       greenFactor: r.greenFactor,
@@ -489,7 +543,6 @@ export async function createMap(opts) {
           paint: { "fill-color": zoneColor, "fill-opacity": zoneOpacity }, // stronger in focus (applyZoneFocus)
         },
         {
-          // The selected zone, darker on top of its focus fill
           id: "evac-selected-fill", type: "fill", source: "evac", filter: ["==", ["id"], -1],
           layout: { visibility: visibleAt("evac") },
           paint: { "fill-color": zoneColorDark, "fill-opacity": 0.4 },
@@ -497,7 +550,7 @@ export async function createMap(opts) {
         {
           id: "evac-line", type: "line", source: "evac",
           layout: { visibility: visibleAt("evac") },
-          paint: { "line-color": zoneColor, "line-width": 1.2 },
+          paint: { "line-color": zoneColor, "line-width": 1.2 }, // wider in focus (applyZoneFocus)
         },
         {
           id: "dam", type: "fill-extrusion", source: "dam", filter: ["in", ["get", "kind"], ["literal", ["body", "spill"]]],
@@ -555,7 +608,7 @@ export async function createMap(opts) {
           paint: {
             "circle-color": IMPACT_TIERS[1].color,
             "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 0.8, 12, 1.6, 15, 3.5],
-            "circle-opacity": indirectOpacity(),
+            "circle-opacity": floodedOpacity(),
           },
         },
         {
@@ -564,6 +617,7 @@ export async function createMap(opts) {
           layout: { "line-cap": "round", "line-join": "round" },
           paint: { "line-color": RIVER_LINE, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.75, 14, 1.5, 18, 3] },
         },
+        ...baseLayers.slice(firstLabel),
         {
           id: "domain-outline",
           type: "line",
@@ -627,8 +681,6 @@ export async function createMap(opts) {
             "icon-allow-overlap": true, "icon-ignore-placement": true, "symbol-sort-key": layer.layout["circle-sort-key"],
           },
         }]),
-        // The basemap's labels over our data layers and the facility markers, under the rings
-        ...baseLayers.slice(firstLabel),
         {
           // Rings around the selected facility and the ones linked to it.
           id: "cascade-linked", type: "circle", source: "impact-facilities", filter: ["in", ["get", "name"], ["literal", []]],
@@ -654,7 +706,8 @@ export async function createMap(opts) {
 
 
   if (controls) {
-    map.addControl(new maplibregl.NavigationControl({ showCompass: compass }), "top-right");
+    map.addControl(new maplibregl.NavigationControl({ showCompass: compass }), "bottom-right");
+    map.addControl(new ScaleBar(), "bottom-left");
   }
   // Bearing locked: the reader can zoom and pan, the story sets the bearing
   const lockRotation = () => {
@@ -682,25 +735,19 @@ export async function createMap(opts) {
   // closeOnClick is off: its map click listener also fires on the click that
   // opens the popup on another zone, closing it again. Handled below instead.
   const popup = new maplibregl.Popup({ className: "zone-popup", maxWidth: "300px", closeOnClick: false });
-  // Zone state. Focus is the zone under the cursor, else the selected one: it
-  // is drawn stronger and the other zones fade back, so a zone selected from
-  // the page looks the same as one clicked on the map. setZone() is the only
-  // place the selection changes (selectZone, the popup's close).
-  let selectedZone = null, hoveredZone = null;
-  function setZone(zone) {
-    if (zone === selectedZone) return;
-    selectedZone = zone;
-    map.setFilter("evac-selected-fill", ["==", ["id"], zone ?? -1]);
-    applyZoneFocus();
-    emit("zone", zone);
-  }
+  let selectedZone = null;
+  // Zone in focus: the one under the cursor, else the selected one. It is
+  // drawn stronger and the other zones fade back, so a zone selected from the
+  // page looks the same as one clicked on the map.
+  let hoveredZone = null;
   function applyZoneFocus() {
     const focus = hoveredZone ?? selectedZone;
     const isFocus = ["==", ["id"], focus ?? -1];
-    map.setPaintProperty("evac-fill", "fill-opacity", focus == null ? zoneOpacity : ["case", isFocus, ["+", zoneOpacity, ["*", 0.25, ["-", 1, zoneOpacity]]], 0.08]);
-    // The selected zone has its fill only, no outline
+    map.setPaintProperty("evac-fill", "fill-opacity", focus == null ? zoneOpacity : ["case", isFocus, ["+", zoneOpacity, 0.2], 0.08]);
+    // The selected zone has its fill only, no outline; a hovered one gets a heavier line
     const isSelected = ["==", ["id"], selectedZone ?? -1];
     map.setPaintProperty("evac-line", "line-opacity", focus == null ? 1 : ["case", isSelected, 0, isFocus, 1, 0.25]);
+    map.setPaintProperty("evac-line", "line-width", focus == null ? 1.2 : ["case", isFocus, 2.5, 1.2]);
   }
 
   // Raster values under the cursor: read the flood layer's own PMTiles at
@@ -718,7 +765,7 @@ export async function createMap(opts) {
       tiles.set(key, hit);
       return hit;
     }
-    archives[id] ??= new pmtiles.PMTiles(new URL(rasters[id].url, new URL("../", import.meta.url)).href);
+    archives[id] ??= new pmtiles.PMTiles(new URL(rasters[id].url, BASE).href);
     const tile = archives[id].getZxy(z, x, y).then(async (res) => {
       if (!res) return null;
       const bmp = await createImageBitmap(new Blob([res.data], { type: "image/webp" }),
@@ -739,8 +786,6 @@ export async function createMap(opts) {
     arrival_first: (v) => `Flooded at ${clock(Math.max(0, v))}`,
   };
   const tooltip = new maplibregl.Popup({ className: "value-tip", closeButton: false, closeOnClick: false, offset: 12, anchor: "left" });
-  // A facility's name on hover: above its marker, unlike the flood value beside the cursor
-  const hoverName = new maplibregl.Popup({ className: "value-tip facility-tip", closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 18, anchor: "bottom" });
 
   const app = {
     map, maplibregl, domain, rasters, zones, impactAreas, maxHours,
@@ -806,51 +851,57 @@ export async function createMap(opts) {
     },
     get playing() { return raf !== null; },
 
+    /** Show or hide a layer group from LAYER_GROUPS. */
     /**
      * Show the facilities that are not flooded (the ones that lose a service later) in grey
      * before the cascade is calculated; false puts them back under the indirect impacts layer.
      */
     showNeutralFacilities(on) {
       neutralIndirect = on;
-      applyFacilityLayers();
+      layerFlags.neutral = on;
+      applyNeutralFacilities();
       cascadeCutoff = undefined; // the grey comes from the facilities' pending state
       syncCascadeTime();
     },
-    /** Show or hide a layer group from LAYER_GROUPS (or a single layer by id). */
     setLayer(name, on) {
       layerFlags[name] = on;
       (LAYER_GROUPS[name] ?? [name]).forEach((id) => setVisible(id, on));
-      applyFacilityLayers();
+      applyNeutralFacilities();
       if (name === "evac" && !on) popup.remove();
       emit("layer", { name, on });
     },
 
     /**
-     * Select a zone (1, 2), or clear with null. With { popup: lngLat } also
+     * Outline a zone (1-3), or clear with null. With { popup: lngLat } also
      * opens its impact summary there.
      */
     selectZone(zone, { popup: at } = {}) {
-      // Moving or removing an open popup fires its "close", which clears the
-      // selection, so the popup goes first and the selection is set after it.
+      // Moving an open popup fires its "close" (which clears the selection),
+      // so handle the popup before setting the selection.
       if (zone == null || !at) popup.remove();
       if (zone != null && at) popup.setLngLat(at).setHTML(zonePopupHtml(app.zoneStats(zone))).addTo(map);
-      setZone(zone);
+      selectedZone = zone;
+      map.setFilter("evac-selected-fill", ["==", ["id"], zone ?? -1]);
+      applyZoneFocus();
+      emit("zone", zone);
     },
     get zone() { return selectedZone; },
 
     /**
-     * Show the failure cascade of a facility (by name): the facilities it took
-     * out and, in turn, the ones those took out, with the buildings each of
-     * them leaves without a service (the other impact buildings fade). Arrows
-     * run from the flooded facility it goes back to, down through every level,
-     * with rings around the facilities. null clears it.
+     * Show the failure cascade of a facility (by name), two levels deep: the
+     * facilities it took out and, in turn, the ones those took out, with the
+     * buildings each of them leaves without a service (the other impact
+     * buildings fade). Arrows run from the providers it depends on and along
+     * both levels, with rings around the facilities. null clears it.
      * With { buildings: false } the buildings wait for showAffectedBuildings().
      */
     selectFacility(name, { buildings = true } = {}) {
-      if (name === selectedFacility) return;
-      selectedFacility = name;
+      const matchName = (n) => n === name || n.toLowerCase() === name.toLowerCase() || facilityName(n).toLowerCase() === name.toLowerCase();
+      const resolved = name ? (impactFacilities.features.find((f) => matchName(f.properties.name))?.properties.name ?? name) : null;
+      if (resolved === selectedFacility) return;
+      selectedFacility = resolved;
       applySelection(buildings);
-      emit("facility", name);
+      emit("facility", resolved);
     },
     get facility() { return selectedFacility; },
 
@@ -869,24 +920,6 @@ export async function createMap(opts) {
     setLinkProgress(k) {
       linkProgress = Math.max(0, Math.min(1, k));
       drawLinks();
-    },
-
-    /**
-     * Grow the selected facility's arrows out from it over `ms`, eased with
-     * `ease` (0-1 to 0-1). Resolves when done, or early if the selection changes.
-     */
-    growLinks(ms = 1500, ease = (k) => k) {
-      const name = selectedFacility, t0 = performance.now();
-      app.setLinkProgress(0);
-      return new Promise((resolve) => {
-        const frame = (now) => {
-          if (selectedFacility !== name) return resolve(); // the new selection draws its own arrows
-          const k = Math.min(1, (now - t0) / ms);
-          app.setLinkProgress(ease(k));
-          if (k < 1) requestAnimationFrame(frame); else resolve();
-        };
-        requestAnimationFrame(frame);
-      });
     },
 
     /**
@@ -911,10 +944,7 @@ export async function createMap(opts) {
         };
         requestAnimationFrame(frame);
       });
-      // Swapping back to the per-dot expression rebuilds the layer, which shows as a flash: the plain
-      // number looks the same, and the expression returns when a dot's state has to change (ensureDotExpression)
-      if (dimFade !== 1) setDotOpacity(id, indirectOpacity(dimFade));
-      else plainDots = true;
+      setDotOpacity(id, indirectOpacity(dimFade));
     },
 
     /** Turn the reader's map controls (pan, zoom, rotate) on or off. */
@@ -934,10 +964,13 @@ export async function createMap(opts) {
      * people that lose its service), if it has one.
      */
     facilityInfo(name) {
-      const feature = impactFacilities.features.find((f) => f.properties.name === name);
+      if (!name) return null;
+      const matchName = (n) => n === name || n.toLowerCase() === name.toLowerCase() || facilityName(n).toLowerCase() === name.toLowerCase();
+      const feature = impactFacilities.features.find((f) => matchName(f.properties.name));
       if (!feature) return null;
-      const area = impactAreas.features.find((f) => f.properties.name === name)?.properties ?? null;
-      return { ...feature.properties, lngLat: feature.geometry.coordinates, links: linksOf(name), upstream: [...upstreamOf(name)], area };
+      const fName = feature.properties.name;
+      const area = impactAreas.features.find((f) => matchName(f.properties.name))?.properties ?? null;
+      return { ...feature.properties, lngLat: feature.geometry.coordinates, links: linksOf(fName), upstream: [...upstreamOf(fName)], area };
     },
 
     /**
@@ -967,48 +1000,80 @@ export async function createMap(opts) {
       facilityHint = text;
     },
 
-    /** Properties of a zone (1, 2) from the evacuation zones file. */
+    /** Properties of a zone (1-3) from the evacuation zones file. */
     zoneStats(zone) {
       return zones.features.find((f) => f.id === zone)?.properties;
     },
+
+    /** Bounding box [[w, s], [e, n]] of a zone, for map.fitBounds(). */
+    zoneBounds(zone) {
+      const b = new maplibregl.LngLatBounds();
+      const f = zones.features.find((f) => f.id === zone);
+      f?.geometry.coordinates.flat(2).forEach((c) => b.extend(c));
+      return b.toArray();
+    },
+
+    /** Pin tooltip callouts on one or more facilities (as in Figma/doc callout view). */
+    pinFacilityTips(names) {
+      pinFacilityTips(names);
+    },
+    clearPinnedTips() {
+      clearPinnedTips();
+    },
   };
 
-  popup.on("close", () => setZone(null));
+  popup.on("close", () => {
+    if (selectedZone != null) {
+      selectedZone = null;
+      map.setFilter("evac-selected-fill", ["==", ["id"], -1]);
+      applyZoneFocus();
+      emit("zone", null);
+    }
+  });
   // Facility tooltip: its name, then what happens to it and when ("Loss of power at 2:54 PM")
-  let facilityHint = null; // replaces the status line when a page sets one (setFacilityHint)
+  let facilityHint = null;
   const facilityTipHtml = (p) => {
     if (facilityHint) return `<strong>${facilityName(p.name)}</strong><div class="tip-status">${facilityHint}</div>`;
     const t = impactClock(p.impact_h);
-    const reason = p.tier >= 2 && p.services ? `Loss of ${p.services.replace("electric ", "")}` : IMPACT_TIERS[p.tier]?.label;
+    const svc = p.services ? p.services.replace("electric ", "") : (p.name.includes("Water") ? "power" : "service");
+    const reason = p.tier >= 2 ? `Loss of ${svc}` : IMPACT_TIERS[p.tier]?.label;
     const status = neutralIndirect && p.tier >= 2 ? "Not flooded" : reason ? reason + (t ? ` at ${t}` : "") : "";
     return `<strong>${facilityName(p.name)}</strong>${status ? `<div class="tip-status">${status}</div>` : ""}`;
   };
-  // The selected facility keeps its tooltip, on pages without hover names too
-  const pinned = new maplibregl.Popup({ className: "value-tip facility-tip", closeButton: false, closeOnClick: false, focusAfterOpen: false, offset: 18, anchor: "bottom" });
-  const syncPinned = () => {
-    const f = impactFacilities.features.find((x) => x.properties.name === selectedFacility);
-    if (!f) return pinned.remove();
-    pinned.setLngLat(f.geometry.coordinates).setHTML(facilityTipHtml(f.properties));
-    if (!pinned.isOpen()) pinned.addTo(map);
-  };
-  app.on("facility", () => {
-    hoverName.remove(); // the pinned tooltip takes its place under the cursor
-    syncPinned();
+  // Value tooltip: follows the cursor while a layer from TOOLTIPS is shown.
+  let hoverSeq = 0;
+  map.on("mousemove", async (e) => {
+    const seq = ++hoverSeq;
+    const fac = facilityNames && facilityAt(e.point);
+    if (fac) return tooltip.setLngLat(fac.geometry.coordinates).setHTML(facilityTipHtml(fac.properties)).addTo(map);
+    const format = tooltips && TOOLTIPS[floodId];
+    if (!format) return tooltip.remove();
+    const v = await app.valueAt(floodId, e.lngLat);
+    if (seq !== hoverSeq) return; // a newer move has answered already
+    if (v == null) return tooltip.remove();
+    tooltip.setLngLat(e.lngLat).setHTML(format(v)).addTo(map);
   });
-  app.on("layer", syncPinned); // the status line follows what the layers show
+  map.getCanvas().addEventListener("mouseleave", () => { hoverSeq++; tooltip.remove(); });
+  app.on("flood", () => { hoverSeq++; tooltip.remove(); });
 
-  // --- Pointer ---------------------------------------------------------------
-  // One handler per event decides what is under the cursor: a facility wins
-  // over the zone under it. Hover looks, tooltip and cursor are set together,
-  // so they can't disagree.
+  // Facility popup: click an affected facility for what happened to it.
+  const facilityPopup = new maplibregl.Popup({ className: "zone-popup", maxWidth: "300px", offset: 8 });
   const facilityLayersOn = () => FACILITY_LAYERS.filter((id) => map.getLayoutProperty(id, "visibility") !== "none");
   const facilityAt = (point) => {
     const on = facilityLayersOn();
-    return (on.length && map.queryRenderedFeatures(point, { layers: on })[0]) || null;
+    return on.length > 0 && map.queryRenderedFeatures(point, { layers: on }).find((f) => shown(f));
   };
-  const zoneAt = (point) => (zonePopup && map.getLayoutProperty("evac-fill", "visibility") !== "none"
-    && map.queryRenderedFeatures(point, { layers: ["evac-fill"] })[0]) || null;
-
+  const shown = () => true; // facilities are always on the map (grey until affected)
+  for (const id of FACILITY_LAYERS) map.on("click", id, (e) => {
+    if (!facilityClick) return;
+    const f = e.features.find(shown);
+    if (!f) return;
+    if (useFacilityPopup) facilityPopup.setLngLat(f.geometry.coordinates).setHTML(facilityPopupHtml(f.properties, linksOf(f.properties.name))).addTo(map);
+    app.selectFacility(f.properties.name);
+  });
+  // Without the popup, a click elsewhere on the map clears the selection.
+  map.on("click", (e) => { if (!useFacilityPopup && selectedFacility && !facilityAt(e.point)) app.selectFacility(null); });
+  facilityPopup.on("close", () => app.selectFacility(null));
   // Hover and pressed look: feature states on the facility under the cursor
   let hoveredFacility = null, pressedFacility = null;
   const facilityState = (id, state) => id != null && map.setFeatureState({ source: "impact-facilities", id }, state);
@@ -1019,66 +1084,48 @@ export async function createMap(opts) {
     facilityState(id, { hover: true });
   };
   const releaseFacility = () => { facilityState(pressedFacility, { active: false }); pressedFacility = null; };
-  const hoverZone = (zone) => {
-    if (zone === hoveredZone) return;
-    hoveredZone = zone;
-    applyZoneFocus();
-  };
-
-  let hoverSeq = 0; // the value tooltip answers asynchronously; only the latest move may show it
-  map.on("mousemove", async (e) => {
-    const seq = ++hoverSeq;
-    const fac = facilityAt(e.point);
-    const zone = fac ? null : zoneAt(e.point);
-    hoverFacility(facilityClick ? fac?.id ?? null : null);
-    hoverZone(zone?.id ?? null);
-    map.getCanvas().style.cursor = (fac && facilityClick) || zone ? "pointer" : "";
-    // Tooltip: the facility's name, else the flood value under the cursor
-    if (fac && fac.properties.name === selectedFacility) return tooltip.remove(), hoverName.remove(); // pinned already
-    if (fac && (facilityNames || facilityHint)) return tooltip.remove(), hoverName.setLngLat(fac.geometry.coordinates).setHTML(facilityTipHtml(fac.properties)).addTo(map);
-    hoverName.remove();
-    const format = tooltips && TOOLTIPS[floodId];
-    if (!format) return tooltip.remove();
-    const v = await app.valueAt(floodId, e.lngLat);
-    if (seq !== hoverSeq) return; // a newer move has answered already
-    if (v == null) return tooltip.remove();
-    tooltip.setLngLat(e.lngLat).setHTML(format(v)).addTo(map);
-  });
-  map.getCanvas().addEventListener("mouseleave", () => {
-    hoverSeq++;
-    tooltip.remove();
-    hoverName.remove();
-    hoverFacility(null);
-    hoverZone(null);
-    map.getCanvas().style.cursor = "";
-  });
-  app.on("flood", () => { hoverSeq++; tooltip.remove(); hoverName.remove(); });
-
-  map.on("mousedown", (e) => {
-    const fac = facilityClick && facilityAt(e.point);
-    if (!fac) return;
-    releaseFacility();
-    pressedFacility = fac.id;
-    facilityState(pressedFacility, { active: true });
-  });
+  for (const id of FACILITY_LAYERS) {
+    map.on("mousemove", id, (e) => {
+      map.getCanvas().style.cursor = facilityClick && e.features.some(shown) ? "pointer" : "";
+      if (facilityClick) hoverFacility(e.features.find(shown)?.id ?? null);
+    });
+    map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; hoverFacility(null); });
+    map.on("mousedown", id, (e) => {
+      if (!facilityClick) return;
+      releaseFacility();
+      pressedFacility = e.features.find(shown)?.id ?? null;
+      facilityState(pressedFacility, { active: true });
+    });
+  }
   window.addEventListener("mouseup", releaseFacility);
-
-  // Click: a facility selects it; anywhere else clears the facility and
-  // selects the zone there (zonePopup), or clears the zone.
-  map.on("click", (e) => {
-    const fac = facilityAt(e.point);
-    if (fac) {
-      if (facilityClick) app.selectFacility(fac.properties.name);
-      return;
-    }
-    if (selectedFacility) app.selectFacility(null);
-    if (!zonePopup) return;
-    const zone = zoneAt(e.point);
-    if (zone) app.selectZone(zone.id, zonePopup === "select" ? {} : { popup: e.lngLat });
-    else if (selectedZone != null) app.selectZone(null);
-  });
   // With both facility layers off, nothing is left to select.
-  app.on("layer", () => { if (selectedFacility && !facilityLayersOn().length) app.selectFacility(null); });
+  app.on("layer", ({ name }) => {
+    if (name in LAYER_GROUPS && /Impacts$/.test(name) && !facilityLayersOn().length) { facilityPopup.remove(); app.selectFacility(null); }
+  });
+
+  if (zonePopup) {
+    map.on("click", (e) => {
+      if (facilityAt(e.point)) return; // the facility popup has it
+      const hit = map.getLayoutProperty("evac-fill", "visibility") !== "none"
+        && map.queryRenderedFeatures(e.point, { layers: ["evac-fill"] })[0];
+      if (hit) app.selectZone(hit.id, zonePopup === "select" ? {} : { popup: e.lngLat });
+      else if (selectedZone != null) app.selectZone(null);
+    });
+    // Hover: stronger fill and outline on the zone under the cursor; the
+    // other zones fade back.
+    // Over a facility the facility has the cursor, so its zone drops the hover.
+    const setHover = (zone, { cursor = true } = {}) => {
+      if (zone === hoveredZone) return;
+      hoveredZone = zone;
+      applyZoneFocus();
+      if (cursor) map.getCanvas().style.cursor = zone != null ? "pointer" : "";
+    };
+    map.on("mousemove", "evac-fill", (e) => {
+      if (facilityAt(e.point)) setHover(null, { cursor: false });
+      else setHover(e.features[0]?.id ?? null);
+    });
+    map.on("mouseleave", "evac-fill", () => setHover(null));
+  }
 
   // Fade a flood layer in from transparent. Done by hand: MapLibre's paint
   // transitions don't redraw a layer that starts at opacity 0.
@@ -1102,12 +1149,6 @@ export async function createMap(opts) {
     map.setPaintProperty(id, "circle-opacity", v);
     map.setPaintProperty(id, "circle-stroke-opacity", v);
   };
-  let plainDots = false; // cascade-buildings has a plain opacity number, not indirectOpacity()
-  const ensureDotExpression = () => {
-    if (!plainDots) return;
-    plainDots = false;
-    setDotOpacity("cascade-buildings", indirectOpacity());
-  };
   let affectedSeq = 0;
   let affectedNames = [];
   let dimFade = 1; // how far the cross-fade has got (1: the layers' own styling)
@@ -1115,13 +1156,13 @@ export async function createMap(opts) {
     const seq = ++affectedSeq;
     const pids = [...new Set(names.map((n) => impactFacilities.features.find((f) => f.properties.name === n)?.properties.provider).filter(Boolean))];
     const on = pids.length > 0; // facilities that provide nothing leave the map as it is
-    const files = await Promise.all(pids.map((pid) => loadData(`cascade_by_provider/${pid.replace("/", "_")}.json`, empty)));
+    const files = await Promise.all(pids.map((pid) =>
+      fetch(DATA + "cascade_by_provider/" + pid.replace("/", "_") + ".json").then((r) => (r.ok ? r.json() : empty)).catch(() => empty)));
     if (seq !== affectedSeq) return; // another facility was selected meanwhile
     // With a fade, the facility's buildings fade in while the others fade
     // down, together: the facility's buildings are mostly the same dots, so
     // dimming the others first would make the layer dip and come back.
     const crossFade = fade && on;
-    if (!crossFade) ensureDotExpression(); // the dots' dim state is about to change
     const setFade = (k) => {
       // While fading, every impact dot is dimmed alike, so a plain number does
       // (cheap every frame; an expression makes MapLibre rebuild all the dots).
@@ -1131,9 +1172,8 @@ export async function createMap(opts) {
         setDotOpacity("cascade-buildings", towardsDim(IMPACT_OPACITY, k));
         map.setPaintProperty("cascade-flooded", "circle-opacity", towardsDim(IMPACT_OPACITY, k));
       } else if (dimFade !== 1) {
-        plainDots = false;
         setDotOpacity("cascade-buildings", indirectOpacity());
-        map.setPaintProperty("cascade-flooded", "circle-opacity", indirectOpacity());
+        map.setPaintProperty("cascade-flooded", "circle-opacity", floodedOpacity());
       }
       // The facility's own buildings come up faster than the others go down,
       // so the dots both layers share never get lighter on the way.
@@ -1166,6 +1206,26 @@ export async function createMap(opts) {
   // Arrows, rings and affected buildings of the selected facility
   // (selectFacility, setCascades).
   let cascadesOn = true;
+  let pinnedTips = [];
+  function clearPinnedTips() {
+    pinnedTips.forEach((t) => t.remove());
+    pinnedTips = [];
+  }
+  function pinFacilityTips(names) {
+    clearPinnedTips();
+    if (!names || !names.length) return;
+    for (const n of names) {
+      const f = impactFacilities.features.find((feat) => feat.properties.name.toLowerCase() === n.toLowerCase());
+      if (f) {
+        const tip = new maplibregl.Popup({ className: "value-tip", closeButton: false, closeOnClick: false, offset: 12, anchor: "left" })
+          .setLngLat(f.geometry.coordinates)
+          .setHTML(facilityTipHtml(f.properties))
+          .addTo(map);
+        pinnedTips.push(tip);
+      }
+    }
+  }
+
   function applySelection(buildings) {
     const name = cascadesOn ? selectedFacility : null;
     const all = impactLinks.features;
@@ -1173,10 +1233,20 @@ export async function createMap(opts) {
     const links = name ? all.filter((f) => upstream.has(f.properties.to) || downstream.has(f.properties.from)) : [];
     selectedLinks = links;
     drawLinks();
-    map.setFilter("cascade-linked", ["in", ["get", "name"], ["literal", selectedFacility ? [selectedFacility] : []]]);
+    const names = name ? [...new Set([name, ...selectedLinks.flatMap((f) => [f.properties.from, f.properties.to])])] : selectedFacility ? [selectedFacility] : [];
+    map.setFilter("cascade-linked", ["in", ["get", "name"], ["literal", names]]);
     affectedNames = name ? [...downstream] : [];
     linkProgress = 1;
     showAffectedBuildings(buildings ? affectedNames : []);
+
+    // Automatically pin status callouts (matching Figma/doc figures)
+    if (name === "Franklin Water Utilities") {
+      pinFacilityTips(["Franklin Water Utilities", "Conemaugh Valley Elementary School"]);
+    } else if (name === "FRANKLIN MEMORIAL MEDICAL CENTER") {
+      pinFacilityTips(["FRANKLIN MEMORIAL MEDICAL CENTER"]);
+    } else if (!name) {
+      clearPinnedTips();
+    }
   }
 
   // Failure cascade of the selected facility (selectFacility): black arrows
@@ -1197,8 +1267,8 @@ export async function createMap(opts) {
   const FLOW_SPACING_M = 500, FLOW_SPEED_M = 200; // metres between flowing arrowheads, metres a second
   const metresBetween = ([lng1, lat1], [lng2, lat2]) => Math.hypot((lng2 - lng1) * 111320 * Math.cos((lat1 * Math.PI) / 180), (lat2 - lat1) * 110540);
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  // Radius of the ring around the selected facility (cascade-linked), plus a gap.
-  const ringRadius = (z) => 11 + (Math.min(Math.max(z, 9), 14) - 9) * (4 / 5) + 5;
+  // Radius of the rings around linked facilities (cascade-linked), plus a gap.
+  const ringRadius = (z) => 11 + (Math.min(Math.max(z, 9), 14) - 9) * (4 / 5) + 2;
   function drawLinks() {
     const shown = selectedLinks.filter((f) => !(f.properties.impact_h != null && f.properties.impact_h > (cascadeCutoff ?? Infinity)));
     if (!shown.length) { if (linkSvg.firstChild) linkSvg.replaceChildren(); return; }
@@ -1213,11 +1283,9 @@ export async function createMap(opts) {
       if (len < 2 * r + 4) continue; // ends too close together to show a line
       const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
       // A shallow arc, like a flight path: a quadratic curve between the two rings, bulging to the left of the way it points
-      const C = { x: (a.x + b.x) / 2 + nx * (len - 2 * r) * LINK_BULGE, y: (a.y + b.y) / 2 + ny * (len - 2 * r) * LINK_BULGE };
-      // Each end sits on its ring on the side the curve comes from, so the line points at the centre
-      const onRing = (c) => { const d = Math.hypot(C.x - c.x, C.y - c.y); return { x: c.x + ((C.x - c.x) / d) * r, y: c.y + ((C.y - c.y) / d) * r }; };
-      const P0 = onRing(a), P1 = onRing(b);
-      const t0 = (P0.x - a.x) * ux + (P0.y - a.y) * uy, L = len - 2 * t0; // the ends along the straight line, and the length between
+      const L = len - 2 * r;
+      const P0 = { x: a.x + ux * r, y: a.y + uy * r }, P1 = { x: a.x + ux * (len - r), y: a.y + uy * (len - r) };
+      const C = { x: (P0.x + P1.x) / 2 + nx * L * LINK_BULGE, y: (P0.y + P1.y) / 2 + ny * L * LINK_BULGE };
       const bez = (k) => ({ x: (1 - k) ** 2 * P0.x + 2 * (1 - k) * k * C.x + k * k * P1.x, y: (1 - k) ** 2 * P0.y + 2 * (1 - k) * k * C.y + k * k * P1.y });
       const pt2 = (q) => `${q.x.toFixed(1)},${q.y.toFixed(1)}`;
       if (L * linkProgress < 1) continue; // not started yet
@@ -1247,7 +1315,7 @@ export async function createMap(opts) {
         const k = tm / Lm, c = [A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k];
         if (front(c) <= 0) continue; // behind the camera
         const q = map.project(c), t = (q.x - a.x) * ux + (q.y - a.y) * uy; // along the straight line, as a share of the curve
-        const kc = (t - t0) / L;
+        const kc = (t - r) / L;
         if (kc > 8 / L && kc < 1 - 8 / L) head(kc);
       }
     }
@@ -1295,15 +1363,11 @@ export async function createMap(opts) {
   const cascadeHidden = { "impact-buildings": [], "impact-facilities": [], "impact-flooded": [] };
   const cascadeData = { "impact-buildings": impactBuildings, "impact-facilities": impactFacilities, "impact-flooded": floodedBuildings };
   let cascadeCutoff;
-  // The facility layers belong to several groups, so their visibility is
-  // worked out here from all of them after every change: a facility shows
-  // while its impact group or "facilities" is on (indirect ones also while
-  // showNeutralFacilities is), whatever order the groups were set in.
-  function applyFacilityLayers() {
-    const flag = (group) => layerFlags[group] ?? visibleAt(group) === "visible";
-    const all = flag("facilities");
-    for (const id of ["cascade-facilities-direct", "cascade-facilities-direct-icon"]) setVisible(id, all || flag("directImpacts"));
-    for (const id of ["cascade-facilities-indirect", "cascade-facilities-indirect-icon"]) setVisible(id, all || neutralIndirect || flag("indirectImpacts"));
+  function applyNeutralFacilities() {
+    for (const id of ["cascade-facilities-indirect", "cascade-facilities-indirect-icon"]) {
+      const on = neutralIndirect || (layerFlags.indirectImpacts ?? visibleAt("indirectImpacts") === "visible");
+      setVisible(id, on);
+    }
   }
   function syncCascadeTime() {
     const cutoff = floodId === "arrival_first" ? Math.round((time - BREACH_HOURS) * 100) / 100 : Infinity;
@@ -1316,7 +1380,6 @@ export async function createMap(opts) {
         const hidden = (source === "impact-facilities" && neutralIndirect && f.properties.tier >= 2) || (h != null && h > cutoff);
         if (hidden === (cascadeHidden[source][id] ?? false)) return;
         cascadeHidden[source][id] = hidden;
-        if (source === "impact-buildings") ensureDotExpression();
         // Facilities stay on the map, grey ("pending") until affected.
         map.setFeatureState({ source, id }, source === "impact-facilities" ? { pending: hidden } : { hidden });
       });
