@@ -2,7 +2,7 @@
 // of story 1 (Figma: AidEM, Section 1, node 12:408). The current step is kept
 // in the URL hash (#2); the last step leads to the EM interface (em/).
 
-import { createMap, BREACH_HOURS, IMPACT_TIERS, ZONES, impactClock, clock, facilityName, FACILITY_ICONS, facilityIconSvg } from "./map/core.js";
+import { createMap, loadData, BREACH_HOURS, IMPACT_TIERS, ZONES, impactClock, facilityName, FACILITY_ICONS, facilityIconSvg } from "./map/core.js";
 import { createPanel } from "./map/panel.js";
 import { cascadeGraphSvg } from "./map/cascade-graph.js";
 import { createAgent } from "./agent/ask.js";
@@ -16,21 +16,13 @@ const DAM_VIEW = { center: [-78.774338, 40.348515], zoom: 16.72, bearing: 176.3,
 // Step 1: the dam sits in the space right of the story card (360 px wide, 10 px in)
 const DAM_PADDING = { top: 0, right: 0, bottom: 0, left: 380 };
 
-// Cascading impacts summary (data/johnstown_cascade, copied by the pipeline).
-const impacts = await fetch("data/cascade_summary.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-// The same buildings by use (homes, businesses, ...) in each tier, for the expandable buildings table.
-const useByTier = await fetch("data/cascade_use_by_tier.json").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-// Facilities, their links and service areas, for the combined impacts section (as story 4's risk overview)
-const getJson = (f) => fetch(`data/${f}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-const [cascadeFacilities, cascadeLinks, serviceAreas, rawConsequencesTimeSeries] = await Promise.all([
-  "cascade_facilities.geojson",
-  "cascade_links.geojson",
-  "cascade_service_areas.geojson",
-  "consequences_timeseries.json"
-].map(getJson));
-
-// Consequences time-series loaded from static JSON
-const consequencesTimeSeries = rawConsequencesTimeSeries;
+// The cascade analysis for the sidebar's impacts tables (scripts/build_data.py,
+// build_cascade): its summary, each tier's buildings by use, and the facilities,
+// their links and service areas. Any of them may be missing (null).
+const [impacts, useByTier, cascadeFacilities, cascadeLinks, serviceAreas] = await Promise.all(
+  ["cascade_summary.json", "cascade_use_by_tier.json", "cascade_facilities.geojson", "cascade_links.geojson", "cascade_service_areas.geojson"].map((f) => loadData(f)));
+const n = (v) => Math.round(v).toLocaleString("en-US");
+const tierSwatch = (i) => `<i style="background:${IMPACT_TIERS[i].color}${IMPACT_TIERS[i].stroke ? `; box-shadow: inset 0 0 0 1px ${IMPACT_TIERS[i].stroke}` : ""}"></i>`;
 
 const app = await createMap({
   compass: false,
@@ -43,10 +35,6 @@ const app = await createMap({
   mapOptions: { bounds: undefined, ...DAM_VIEW, padding: DAM_PADDING },
 });
 window.app = app;
-
-app.on("time", (t) => {
-  updateSidebarValues(t);
-});
 
 // Keyframe elevations are the ground under each centre (m). During the flight
 // the camera's focus height is interpolated between them instead of following
@@ -105,7 +93,7 @@ function overviewBounds() {
 // The facility step 3 is about: Franklin Power Ventures (hypothetical),
 // flooded, whose failure takes power from the hospitals and schools it serves.
 const CASCADE_FACILITY = "Franklin Power Ventures";
-const WATER_PLANT = "Franklin Water Utilities";
+const WATER_PLANT = "Franklin Water Utilities"; // loses power from it (step 4)
 const OVERVIEW = (fly) => ({ bounds: overviewBounds(), bearing: JOHNSTOWN.bearing, pitch: fly ? app.map.getPitch() : JOHNSTOWN.pitch, padding: TOOLS_PADDING });
 
 // Each step is a static state, so the URL (#2) always opens the same view.
@@ -122,7 +110,7 @@ const steps = [
       <img src="dam-1889.png" alt="">
       <p class="credit">Image: <a href="https://www.nps.gov/jofl/learn/historyculture/the-south-fork-dam.htm" target="_blank" rel="noopener">NPS/Harpers Ferry Center</a></p>
       <p class="note">On May 31, 1889 the South Fork Dam failed after heavy rainfall, releasing 20 million tons of water. It caused the Johnstown Flood that claimed more than 2,200 lives.</p>
-      <p>This scenario of a fictional, present day dam failure at South Fork shows how AidEM helps agencies work together from first flood map to an effective evacuation order.</p>`,
+      <p>This scenario of a fictional, present day dam failure at South Fork shows how AidEM helps agencies work together from first flood map to an effective evacuation order</p>`,
     next: "Start →",
     show({ fly, slide }) {
       app.setInteractive(false); // the opening view stays put
@@ -142,26 +130,26 @@ const steps = [
     // Added to the card at the end of the flood animation (the result of step 2).
     result: `<p>We combine it with local data to deliver location-specific risk insights.</p>`,
     next: "Calculate cascading impacts →", // "Skip →" while the animation runs
-    show({ fly, slide, keepTime = false } = {}) {
+    show({ fly, slide }) {
       app.setInteractive(true);
       hidePill();
       app.setFlood("arrival_first");
-      if (!keepTime) app.setTime(JOHNSTOWN_HOURS);
+      app.setTime(JOHNSTOWN_HOURS);
       // Direct impacts follow the flood clock; the cascades wait for step 3.
       showImpacts({ direct: true, indirect: false });
       app.selectFacility(null);
       app.setCascades(false); // a selected facility shows no cascade before step 3
       if (!content.querySelector(".result"))
         cardUi.change(() => {
-          content.querySelector("p")?.classList.add("note");
+          content.querySelector("p").classList.add("note");
           content.insertAdjacentHTML("beforeend", this.result.replace("<p>", '<p class="result">'));
         });
       showTools(slide); // toolbar and layer panel with the time slider
-      if (!keepTime) moveCamera({ ...JOHNSTOWN, padding: NO_PADDING }, fly);
+      moveCamera({ ...JOHNSTOWN, padding: NO_PADDING }, fly);
     },
   },
   {
-    // Frame 3: cascading impacts of flooded facilities across power and water networks
+    // Frame 3: cascading impacts of one flooded facility, two levels deep
     title: "Cascading impacts",
     html: `
       <p>Flooding causes disruption far beyond the flood zone. AidEM models those cascading impacts.</p>`,
@@ -177,7 +165,10 @@ const steps = [
     },
   },
   {
-    // Frame 4: critical facilities outside the flood zone that lose essential services
+    // Frame 4: the water plant, outside the flood zone, loses power when
+    // Franklin Power Ventures floods and cuts drinking water further on: the
+    // plant selected, with its whole cascade in view
+    // (its arrow from the plant and the buildings it serves).
     title: "Cascading impacts",
     html: `
       <p>This water utility is outside the flood zone but would lose power when its energy source floods.</p>`,
@@ -188,13 +179,12 @@ const steps = [
       showTools(slide);
       app.setCascades(true);
       hidePill();
-      const info = app.facilityInfo(WATER_PLANT);
-      if (info) {
-        const b = info.lngLat;
-        const linked = info.links.flatMap((l) => [l.from, l.to]).map((n) => app.facilityInfo(n)?.lngLat).filter(Boolean);
-        const bounds = linked.reduce((box, p) => box.extend(p), new app.maplibregl.LngLatBounds(b, b));
-        moveCamera({ bounds, bearing: JOHNSTOWN.bearing, pitch: JOHNSTOWN.pitch, padding: { ...TOOLS_PADDING, top: 110, bottom: 120 }, maxZoom: 15 }, fly);
-      }
+      const info = app.facilityInfo(WATER_PLANT), b = info.lngLat;
+      // The water plant with its power source and what it supplies, with room
+      // around them (the tilt pulls the nearest ones towards the edge)
+      const linked = info.links.flatMap((l) => [l.from, l.to]).map((n) => app.facilityInfo(n).lngLat);
+      const bounds = linked.reduce((box, p) => box.extend(p), new app.maplibregl.LngLatBounds(b, b));
+      moveCamera({ bounds, bearing: JOHNSTOWN.bearing, pitch: JOHNSTOWN.pitch, padding: { ...TOOLS_PADDING, top: 110, bottom: 120 }, maxZoom: 15 }, fly);
       app.selectFacility(WATER_PLANT);
     },
   },
@@ -207,7 +197,7 @@ const steps = [
     next: "Share report →", // on to the EM interface (story 4)
     show(opts) {
       steps[2].show(opts);
-      hidePill(); // pill is step 3's
+      hidePill(); // the pill is step 3's
     },
   },
 ];
@@ -218,7 +208,7 @@ const steps = [
 // Point, then a glide to Johnstown as the front gets there. Ends in step 2.
 async function playFlood() {
   ensurePanel().classList.add("slider-only");
-  setTransition(true); // the slider shows at once
+  setTransition(true); // the slider shows at once, but can't be used until the flood has got to Johnstown
   app.setFlood("arrival_first", { fade: true });
   showImpacts({ direct: true, indirect: false }); // they appear as the water reaches them
   app.setTime(BREACH_HOURS);
@@ -233,55 +223,28 @@ async function playFlood() {
   }
   if (current !== 1) return;
   app.map.setCenterClampedToGround(false);
-
-  // Settle at breach time so the reader clearly sees 2:00 PM at the Breach marker
-  app.setTime(BREACH_HOURS);
-  await wait(300);
-  if (current !== 1 || skipped) return;
-
-  let reachedJohnstown = false;
   if (!skipped) {
     stopGlide = app.on("time", (t) => {
       if (t <= VISTA_AT) {
         // The dam's offset from the card eases out while the camera leaves it
         const k = ease((t - BREACH_HOURS) / (VISTA_AT - BREACH_HOURS));
         app.map.jumpTo({ ...lerpCamera(DAM_VIEW, VISTA, k, TO_VISTA_VIA), padding: { ...NO_PADDING, left: DAM_PADDING.left * (1 - k) } });
-      } else if (t < JOHNSTOWN_HOURS) {
+      } else if (t >= GLIDE_FROM) {
         app.map.jumpTo(lerpCamera(VISTA, JOHNSTOWN, ease((t - GLIDE_FROM) / (JOHNSTOWN_HOURS - GLIDE_FROM))));
-      } else if (!reachedJohnstown) {
-        // Camera reaches Johnstown (3:10 PM): dock camera at Johnstown, show Step 2 card & tools,
-        // but DO NOT STOP the flood! It keeps playing down the valley.
-        reachedJohnstown = true;
-        app.map.jumpTo({ ...JOHNSTOWN, padding: NO_PADDING });
-        app.map.setCenterClampedToGround(true);
-        app.setInteractive(true);
-        steps[1].show({ fly: false, slide: true, keepTime: true });
-        setTransition(false);
-        setSkip(null);
-        stopGlide?.();
-        stopGlide = null;
       }
     });
-
-    // Play continuously all the way to app.maxHours (18h / 11:10 PM) without stopping at 3:10 PM!
-    // It stops ONLY when the reader clicks the knob or clicks the pause/play button.
-    await app.play({ to: app.maxHours, speed: FLOOD_SPEED });
+    await app.play({ to: JOHNSTOWN_HOURS, speed: FLOOD_SPEED });
     stopGlide?.();
     stopGlide = null;
   }
   if (current !== 1) return; // left the step mid-animation
+  setTransition(false);
   setSkip(null);
   app.map.setCenterClampedToGround(true);
-  app.setInteractive(true);
-
-  if (skipped) {
-    steps[1].show({ fly: false, slide: true }); // skipped: step 2's end state
-    setTransition(false);
-  } else if (!reachedJohnstown) {
-    // Paused by reader before reaching Johnstown: keep current time & camera, enable tools
-    steps[1].show({ fly: false, slide: false, keepTime: true });
-    setTransition(false);
-  }
+  steps[1].show({ fly: false, slide: true }); // played through or skipped: step 2's state
+  // The flood keeps going after the flight; the time slider in the layer
+  // panel can pause it. Leaving the step stops it (go).
+  app.play({ to: app.maxHours, speed: FLOOD_SPEED });
 }
 
 // Map layers of steps 3 and 4. Coming from step 2 the reader's flood layer
@@ -295,49 +258,18 @@ function cascadeLayers({ keepFlood = false } = {}) {
 // always in step 3 while nothing is selected. Clicking it goes on to step 4,
 // which zooms in and selects it.
 let pill = null;
-
 function showPill() {
   if (!pill) {
     const el = document.createElement("div");
     el.className = "cascade-pill";
     el.innerHTML = `<button>Show cascades</button>`;
-    el.querySelector("button").addEventListener("click", (e) => {
-      e.stopPropagation();
-      go(3);
-    });
-    const target = app.facilityInfo(WATER_PLANT) || app.facilityInfo(CASCADE_FACILITY);
-    if (target) {
-      pill = new app.maplibregl.Marker({ element: el, anchor: "left", offset: [16, 0] })
-        .setLngLat(target.lngLat);
-    }
+    el.querySelector("button").addEventListener("click", (e) => { e.stopPropagation(); go(3); }); // step 4 selects the water plant
+    pill = new app.maplibregl.Marker({ element: el, anchor: "left", offset: [16, 0] }).setLngLat(app.facilityInfo(WATER_PLANT).lngLat);
   }
-  if (!app.facility && current === 2) {
-    pill?.addTo(app.map);
-  }
+  if (!app.facility && current === 2) pill.addTo(app.map);
 }
-
-function hidePill() {
-  pill?.remove();
-}
-
-app.on("facility", (name) => {
-  if (name) hidePill();
-  else showPill();
-});
-// The selected facility's arrows grow out from it.
-async function growLinks() {
-  const GROW_MS = 1500, t0 = performance.now();
-  app.setLinkProgress(0);
-  await new Promise((resolve) => {
-    const frame = (now) => {
-      const k = Math.min(1, (now - t0) / GROW_MS);
-      app.setLinkProgress(ease(k));
-      if (k < 1) requestAnimationFrame(frame); else resolve();
-    };
-    requestAnimationFrame(frame);
-  });
-}
-
+function hidePill() { pill?.remove(); }
+app.on("facility", (name) => { if (name) hidePill(); else showPill(); });
 // Step 2 to 3: zoom out to the whole map, keeping the reader's flood layer,
 // and fade in the buildings that lose a service. Nothing is selected: the
 // "Show cascades" pill next to the power plant shows one cascade on click.
@@ -367,15 +299,13 @@ async function playCascade() {
   setSkip(null);
   if (keep && app.facility === keep) {
     app.setCascades(true, { buildings: false });
-    app.setLinkProgress(0);
-    await Promise.all([app.fadeInIndirectBuildings(1200), growLinks()]);
+    await Promise.all([app.fadeInIndirectBuildings(1200), app.growLinks(1500, ease)]);
     if (step() && app.facility === keep) app.showAffectedBuildings({ fade: 1000 });
     return;
   }
   await buildingsIn;
   if (step()) showPill();
 }
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // --- Camera helpers ------------------------------------------------------------
 
@@ -427,9 +357,8 @@ function flyTo(camera, duration = 2500) {
 let panel = null;
 // Without slide they appear in place (body.instant turns the transitions off).
 function ensurePanel() {
-  // No evacuation zones toggle in story 5, and one toggle for both impact groups
-  // (indirect ones only once the cascade is calculated, step 3 on)
-  panel ??= createPanel(app, { evac: false, oneImpactToggle: true, impactGroups: () => (current >= 2 ? ["directImpacts", "indirectImpacts"] : ["directImpacts"]) });
+  // The Impacts switch brings back the indirect impacts only once the cascade is calculated (step 3 on)
+  panel ??= createPanel(app, { impactGroups: () => (current >= 2 ? ["directImpacts", "indirectImpacts"] : ["directImpacts"]) });
   return panel;
 }
 // The flood slider alone shows already while the flood runs (step 1 to 2): no layer toggle, no impacts
@@ -439,6 +368,7 @@ function setTransition(on) {
   const el = ensurePanel();
   el.classList.toggle("slider-only", on);
   el.classList.toggle("early", on);
+  for (const c of el.querySelectorAll(".play, input.time")) c.disabled = on;
 }
 function showTools(slide = true) {
   ensurePanel();
@@ -463,29 +393,28 @@ function hideTools() {
 // summary, and flood figures from the flood rasters.
 
 const sidebar = document.querySelector(".sidebar");
+// The agent's window (agent/ask.js) covers the sidebar. An answer about a
+// facility or a place shows it on the map; closing goes back to the step.
+const agent = createAgent({
+  prompts: await fetch("em/prompts.json").then((r) => r.json()).catch(() => []),
+  container: sidebar,
+  onAnswer: ({ facility, view }) => {
+    // Their names differ from the data's in case
+    const name = facility && [facility, facility.toUpperCase()].find((n) => app.facilityInfo(n));
+    if (name) for (const g of ["directImpacts", "indirectImpacts"]) app.setLayer(g, true);
+    app.selectFacility(name || null);
+    if (view) app.map.flyTo({ ...view, offset: [-40, 0], duration: 1200 });
+  },
+  onClose: () => {
+    app.selectFacility(null);
+    steps[current].show({ fly: true, slide: false });
+  },
+});
+sidebar.querySelector(".ask-agent").addEventListener("click", agent.open);
 // Rows that open the buildings by use (indirect impacts).
 sidebar.addEventListener("click", toggleUses);
 const card = document.querySelector(".card");
 new ResizeObserver(() => document.body.style.setProperty("--card-height", `${card.offsetHeight}px`)).observe(card);
-
-// The agent's window (agent/ask.js) covers the sidebar.
-const prompts = await fetch("em/prompts.json").then((r) => r.json()).catch(() => []);
-const agent = createAgent({
-  prompts,
-  container: sidebar,
-  onAnswer: ({ facility, view }) => {
-    const name = facility && [facility, facility.toUpperCase()].find((n) => app.facilityInfo(n));
-    if (name) {
-      app.selectFacility(name);
-      renderDetail();
-    }
-    if (view) app.map.flyTo(view);
-  },
-  onClose: () => {
-    if (app.facility) app.selectFacility(null);
-  },
-});
-document.querySelector(".ask-agent")?.addEventListener("click", agent.open);
 
 // Facility details: clicking a facility on the map shows them over the
 // summary; closing them (or clicking elsewhere on the map) brings it back.
@@ -512,10 +441,10 @@ function facilityHtml(p) {
   return `<div class="detail">
     <button class="btn back" data-variant="ghost" data-size="sm">← Summary</button>
     <section>
-      <h2><i style="background:${tier.color}"></i>${facilityName(p.name)}</h2>
-      <p class="type">${p.type}</p>
+      <h2>${facilityName(p.name)}</h2>
       <table>
-        <tr><td>Impact</td><td>${status}</td></tr>
+        <tr><td>Facility</td><td>${p.type}</td></tr>
+        <tr><td>Impact</td><td><i style="background:${tier.color}"></i>${status}</td></tr>
         <tr><td>Time of impact</td><td>${when ?? "no time"}</td></tr>
       </table>
     </section>
@@ -534,212 +463,43 @@ function facilityHtml(p) {
 // risk and All impacts. (The Direct and Indirect impacts sections were removed.)
 function sidebarHtml() {
   return `<div class="scroll">
-    <section class="scenario">
-    <h2>Dam failure</h2>
+    <section>
+    <h2>Flood modeling</h2>
     ${floodTables(n(Object.keys(ZONES).reduce((a, z) => a + app.zoneStats(+z).All_Collps, 0)))}
     </section>
     <section class="indirect" hidden></section></div>`;
 }
 
-// Cascading impacts from the analysis's summary (round 2). Buildings and
-// people are counted once, in the first tier where they lose something, so
-// the tiers add up; facilities likewise. Primary buildings are any that get
-// wet (NSI), so the count differs from LifeSim's structures above.
-// Lives at risk and All impacts from the flood modeling step (2) on (Figma
-// comment, Nov 18); step 2 leaves out the indirect life loss row, which waits
-// for the cascade step (3). Before step 2, nothing (an empty, hidden placeholder).
+// Estimated life loss and impacts from the flood modeling step (2) on (Figma
+// comment, Nov 18); step 2 leaves out the indirect life loss row and the
+// indirect tiers, which wait for the cascade step (3). Before step 2, nothing
+// (an empty, hidden placeholder).
 function syncIndirect() {
   const el = sidebar.querySelector("section.indirect");
   if (!el) return;
   sidebar.querySelector("section.all-impacts")?.remove(); // replaced along with the section, not stacked
   el.outerHTML = current >= 1 ? impactsHtml(current >= 2) : `<section class="indirect" hidden></section>`;
-  if (app?.time != null) updateSidebarValues(app.time);
   if (app.facility) renderDetail();
 }
 
-// Helper to look up / interpolate consequence metrics for any simulation hour h
-export function getConsequencesForTime(h) {
-  if (!consequencesTimeSeries || !consequencesTimeSeries.length) return null;
-  const clamped = Math.max(0, Math.min(18.0, Number.isFinite(h) ? h : (app?.time ?? 0)));
-  
-  let lower = consequencesTimeSeries[0];
-  let upper = consequencesTimeSeries[consequencesTimeSeries.length - 1];
-  for (let i = 0; i < consequencesTimeSeries.length - 1; i++) {
-    if (clamped >= consequencesTimeSeries[i].hours && clamped <= consequencesTimeSeries[i + 1].hours) {
-      lower = consequencesTimeSeries[i];
-      upper = consequencesTimeSeries[i + 1];
-      break;
-    }
-  }
-
-  const span = upper.hours - lower.hours;
-  const factor = span > 0 ? (clamped - lower.hours) / span : 0;
-  const lerp = (k) => Math.round((lower[k] ?? 0) + factor * ((upper[k] ?? 0) - (lower[k] ?? 0)));
-
-  return {
-    hours: clamped,
-    sim_time: factor < 0.5 ? lower.sim_time : upper.sim_time,
-    clock_display: factor < 0.5 ? lower.clock_display : upper.clock_display,
-    life_loss_0_2h: lerp("life_loss_0_2h"),
-    life_loss_2_6h: lerp("life_loss_2_6h"),
-    people_flooded: lerp("people_flooded"),
-    people_los: lerp("people_los"),
-    people_cascading_los: lerp("people_cascading_los"),
-    people_total: lerp("people_total"),
-    facilities_flooded: lerp("facilities_flooded"),
-    facilities_los: lerp("facilities_los"),
-    facilities_cascading_los: lerp("facilities_cascading_los"),
-    facilities_total: lerp("facilities_total"),
-    structures_flooded: lerp("structures_flooded"),
-    structures_los: lerp("structures_los"),
-    structures_cascading_los: lerp("structures_cascading_los"),
-    structures_total: lerp("structures_total"),
-    damages_direct_usd: (lower.damages_direct_usd ?? 0) + factor * ((upper.damages_direct_usd ?? 0) - (lower.damages_direct_usd ?? 0)),
-    damages_indirect_usd: (lower.damages_indirect_usd ?? 0) + factor * ((upper.damages_indirect_usd ?? 0) - (lower.damages_indirect_usd ?? 0)),
-    damages_total_usd: (lower.damages_total_usd ?? 0) + factor * ((upper.damages_total_usd ?? 0) - (lower.damages_total_usd ?? 0)),
-  };
-}
-
-export function formatUsd(v) {
-  if (v == null || v === 0) return "$0";
-  if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
-  if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
-  if (v >= 1e3) return `$${Math.round(v / 1e3).toLocaleString("en-US")}K`;
-  return `$${Math.round(v).toLocaleString("en-US")}`;
-}
-
-// Live-update numbers in the right panel when slider moves
-function updateSidebarValues(t) {
-  const cs = getConsequencesForTime(t);
-  if (!cs || !sidebar) return;
-  const n = (v) => Math.round(v).toLocaleString("en-US");
-
-  // 1. Estimated Life Loss
-  const llA = cs.life_loss_0_2h;
-  const llB = cs.life_loss_2_6h;
-  const elLlA = sidebar.querySelector(".val-ll-0-2h");
-  if (elLlA) elLlA.textContent = n(llA);
-  const elLlB = sidebar.querySelector(".val-ll-2-6h");
-  if (elLlB) elLlB.textContent = n(llB);
-
-  const maxLl = 900;
-  const pctA = Math.min(100, Math.max(0, (llA / maxLl) * 100));
-  const pctB = Math.min(100, Math.max(0, (llB / maxLl) * 100));
-
-  const barFirst = sidebar.querySelector(".bar.bar-first") || sidebar.querySelector(".lives-bars .bar:not(.second)");
-  if (barFirst) {
-    barFirst.style.width = `${pctA}%`;
-  }
-
-  const barSecond = sidebar.querySelector(".bar.second");
-  if (barSecond) {
-    barSecond.style.width = `${pctB}%`;
-  }
-
-  const lblSecond = sidebar.querySelector(".lbl-ll-second");
-  if (lblSecond) {
-    lblSecond.style.paddingRight = "0";
-  }
-
-  const isPending = current === 1;
-
-  // 2. People table
-  const pTier1 = sidebar.querySelector(".val-people-tier-1");
-  if (pTier1) pTier1.textContent = n(cs.people_flooded);
-  const pTier2 = sidebar.querySelector(".val-people-tier-2");
-  if (pTier2) {
-    if (isPending) pTier2.dataset.value = n(cs.people_los);
-    else pTier2.textContent = n(cs.people_los);
-  }
-  const pTier3 = sidebar.querySelector(".val-people-tier-3");
-  if (pTier3) {
-    if (isPending) pTier3.dataset.value = n(cs.people_cascading_los);
-    else pTier3.textContent = n(cs.people_cascading_los);
-  }
-  const pTotal = sidebar.querySelector(".val-people-total");
-  if (pTotal) {
-    pTotal.dataset.value = n(cs.people_total);
-    pTotal.textContent = n(isPending ? cs.people_flooded : cs.people_total);
-  }
-
-  // 3. Critical Facilities table
-  const fTier1 = sidebar.querySelector(".val-fac-tier-1");
-  if (fTier1) fTier1.textContent = cs.facilities_flooded > 0 ? n(cs.facilities_flooded) : "–";
-  const fTier2 = sidebar.querySelector(".val-fac-tier-2");
-  if (fTier2) {
-    const valStr = cs.facilities_los > 0 ? n(cs.facilities_los) : "–";
-    if (isPending) fTier2.dataset.value = valStr;
-    else fTier2.textContent = valStr;
-  }
-  const fTier3 = sidebar.querySelector(".val-fac-tier-3");
-  if (fTier3) {
-    const valStr = cs.facilities_cascading_los > 0 ? n(cs.facilities_cascading_los) : "–";
-    if (isPending) fTier3.dataset.value = valStr;
-    else fTier3.textContent = valStr;
-  }
-  const fTotal = sidebar.querySelector(".val-fac-total");
-  if (fTotal) {
-    fTotal.dataset.value = n(cs.facilities_total);
-    fTotal.textContent = n(isPending ? cs.facilities_flooded : cs.facilities_total);
-  }
-
-  // 4. Other Structures table
-  const sTier1 = sidebar.querySelector(".val-str-tier-1");
-  if (sTier1) sTier1.textContent = n(cs.structures_flooded);
-  const sTier2 = sidebar.querySelector(".val-str-tier-2");
-  if (sTier2) {
-    if (isPending) sTier2.dataset.value = n(cs.structures_los);
-    else sTier2.textContent = n(cs.structures_los);
-  }
-  const sTier3 = sidebar.querySelector(".val-str-tier-3");
-  if (sTier3) {
-    if (isPending) sTier3.dataset.value = n(cs.structures_cascading_los);
-    else sTier3.textContent = n(cs.structures_cascading_los);
-  }
-  const sTotal = sidebar.querySelector(".val-str-total");
-  if (sTotal) {
-    sTotal.dataset.value = n(cs.structures_total);
-    sTotal.textContent = n(isPending ? cs.structures_flooded : cs.structures_total);
-  }
-
-  // 5. Monetary damages table
-  const elDamDirect = sidebar.querySelector(".val-damage-direct");
-  if (elDamDirect) elDamDirect.textContent = formatUsd(cs.damages_direct_usd);
-  const elDamIndirect = sidebar.querySelector(".val-damage-indirect");
-  if (elDamIndirect) {
-    if (isPending) elDamIndirect.dataset.value = formatUsd(cs.damages_indirect_usd);
-    else elDamIndirect.textContent = formatUsd(cs.damages_indirect_usd);
-  }
-  const elDamTotal = sidebar.querySelector(".val-damage-total");
-  if (elDamTotal) {
-    elDamTotal.dataset.value = formatUsd(cs.damages_total_usd);
-    elDamTotal.textContent = formatUsd(isPending ? cs.damages_direct_usd : cs.damages_total_usd);
-  }
-}
-
-// Direct life loss as two bars on one scale: both bars start from 0 width and scale
-// against the maximum scenario life loss (900).
+// Direct life loss as two bars on one scale (Figma comment, Nov 19: "do this vis
+// for now"): the 0-2 h warning bar fills the width, the 2-6 h warning bar is
+// scaled to it, its figure ending at the bar's end.
 function livesBars(zones) {
-  const cs = getConsequencesForTime(app?.time);
   const tot = (k) => zones.reduce((a, z) => a + z[k], 0);
-  const maxLl = Math.max(900, tot("LL_D_Min"));
-  const a = cs ? cs.life_loss_0_2h : 0;
-  const b = cs ? cs.life_loss_2_6h : 0;
-  const n = (v) => Math.round(v).toLocaleString("en-US");
-  const pctA = Math.min(100, Math.max(0, (a / maxLl) * 100));
-  const pctB = Math.min(100, Math.max(0, (b / maxLl) * 100));
+  const [a, b] = [tot("LL_D_Min"), tot("LL_D_Amp")];
   return `<div class="lives-bars" role="img" aria-label="Direct life loss: ${n(a)} with 0 to 2 hours of warning, ${n(b)} with 2 to 6 hours">
-      <div class="lbl"><span>0\u202F–\u202F2 h warning</span><b class="val-ll-0-2h">${n(a)}</b></div>
-      <div class="bar-track"><div class="bar bar-first" style="width:${pctA}%; background:${IMPACT_TIERS[1].color}"></div></div>
-      <div class="bar-track second"><div class="bar second" style="width:${pctB}%"></div></div>
-      <div class="lbl lbl-ll-second"><span>2\u202F–\u202F6 h warning</span><b class="val-ll-2-6h">${n(b)}</b></div>
+      <div class="lbl"><span>0\u202F–\u202F2 h warning</span><b>${n(a)}</b></div>
+      <div class="track"><div class="bar" style="width:100%"></div></div>
+      <div class="track"><div class="bar second" style="width:${(100 * b) / a}%"></div></div>
+      <div class="lbl"><span>2\u202F–\u202F6 h warning</span><b>${n(b)}</b></div>
     </div>`;
 }
 
 function impactsHtml(cascaded = true) {
   const zones = Object.keys(ZONES).map((n) => app.zoneStats(+n));
-  // Lives at risk, with the same content as story 4's risk overview (LifeSim)
-  const sum = (k) => Math.round(zones.reduce((a, z) => a + z[k], 0)).toLocaleString("en-US");
+  // The same LifeSim figures as the EM interface's Impacts page
+  const sum = (k) => n(zones.reduce((a, z) => a + z[k], 0));
   return `<section class="indirect">
     <h2>Estimated life loss</h2>
     ${livesBars(zones)}
@@ -747,48 +507,26 @@ function impactsHtml(cascaded = true) {
     </section>${allImpactsHtml(!cascaded)}`;
 }
 
-// All impacts (draft, from story 4's risk overview, made compact for the
-// sidebar's width and an expert reader): one table across the three tiers with
-// people, buildings and facilities, each tier opening into building uses and
-// facility kinds; then the cascade as a timeline of facilities, each failure
-// under the one that causes it, with the people it leaves without a service on
-// a second line. A timeline row selects its facility (details and graph).
+// Estimated impacts (from the EM interface's Impacts page, made compact for the
+// sidebar): people, critical facilities and other structures per tier, each
+// counted once in its first tier so the tiers add up; tier rows open into
+// facility kinds and building uses. Then, hidden for now (SHOW_TIMELINE), the
+// cascade as a timeline of facilities, each failure under the one that causes
+// it; a timeline row selects its facility (details and graph).
 const KINDS = [["energy", "Power"], ["water", "Water"], ["hospital", "Hospitals"], ["school", "Schools"]];
 const SHOW_TIMELINE = false; // the cascade timeline is hidden for now (user, Nov 2026)
 // pending (step 2, before the cascade is calculated): the indirect tiers are
 // faded, without numbers, and the totals count the flooded tier only.
 function allImpactsHtml(pending = false) {
   if (!impacts || !cascadeFacilities) return "";
-  const n = (v) => Math.round(v).toLocaleString("en-US");
   const facs = cascadeFacilities.features.map((f) => f.properties);
   const links = (cascadeLinks?.features ?? []).map((f) => f.properties);
   const areaOf = (name) => serviceAreas?.features.find((f) => f.properties.name === name)?.properties;
   const kindOf = (type) => Object.keys(FACILITY_ICONS).find((k) => FACILITY_ICONS[k].types.includes(type));
   const facCount = (tier, kind) => facs.filter((p) => (tier == null || p.tier === tier) && (!kind || kindOf(p.type) === kind)).length;
-  const swatch = (i) => `<i style="background:${IMPACT_TIERS[i].color}${IMPACT_TIERS[i].stroke ? `; box-shadow: inset 0 0 0 1px ${IMPACT_TIERS[i].stroke}` : ""}"></i>`;
+  const swatch = tierSwatch;
   const num = (v) => (v ? n(v) : `<span class="na">–</span>`);
   const tiers = [["primary", 1], ["secondary", 2], ["tertiary", 3]].map(([key, i]) => ({ key, i, ...impacts.buildings[key].first_affected }));
-  
-  const cs = getConsequencesForTime(app?.time);
-  const p1 = tiers[0].pop_day;
-  const p2 = tiers[1].pop_day;
-  const p3 = tiers[2].pop_day;
-  const pTot = tiers.reduce((a, t) => a + t.pop_day, 0);
-
-  const f1 = facCount(1);
-  const f2 = facCount(2);
-  const f3 = facCount(3);
-  const fTot = facCount(null);
-
-  const s1 = tiers[0].count;
-  const s2 = tiers[1].count;
-  const s3 = tiers[2].count;
-  const sTot = tiers.reduce((a, t) => a + t.count, 0);
-
-  const mDirect = cs ? cs.damages_direct_usd : 0;
-  const mIndirect = cs ? cs.damages_indirect_usd : 0;
-  const mTotal = cs ? cs.damages_total_usd : 0;
-
   // Three tables, each under its own heading: people per tier, structures
   // (opening into buildings by use) and facilities (opening into their kinds)
   // The toggle after the label (kept on the label's last word), so swatches line up with the people table
@@ -797,43 +535,14 @@ function allImpactsHtml(pending = false) {
     return `<td>${swatch(t.i)}${words.length ? words.join(" ") + " " : ""}<span class="nowrap">${last}<button class="expand after" aria-expanded="false" aria-label="Show by kind"></button></span></td>`;
   };
   const waits = (t) => pending && t.i > 1;
-
-  const peopleRows = [
-    `<tr><td>${swatch(1)}Flooded</td><td class="val-people-tier-1">${n(p1)}</td></tr>`,
-    waits(tiers[1])
-      ? `<tr class="pending" hidden><td>${swatch(2)}${IMPACT_TIERS[2].label}</td><td class="val-people-tier-2" data-value="${n(p2)}"></td></tr>`
-      : `<tr><td>${swatch(2)}${IMPACT_TIERS[2].label}</td><td class="val-people-tier-2">${n(p2)}</td></tr>`,
-    waits(tiers[2])
-      ? `<tr class="pending" hidden><td>${swatch(3)}${IMPACT_TIERS[3].label}</td><td class="val-people-tier-3" data-value="${n(p3)}"></td></tr>`
-      : `<tr><td>${swatch(3)}${IMPACT_TIERS[3].label}</td><td class="val-people-tier-3">${n(p3)}</td></tr>`
-  ];
-
-  const facilityRows = [
-    `<tr data-tier="fac-primary">${tierCell(tiers[0])}<td class="val-fac-tier-1">${num(f1)}</td></tr>`
-      + KINDS.map(([k, label]) => `<tr class="use" data-tier="fac-primary" hidden><td>${label}${facilityIconSvg(k)}</td><td>${num(facCount(1, k))}</td></tr>`).join(""),
-    waits(tiers[1])
-      ? `<tr class="pending" hidden><td>${swatch(2)}${IMPACT_TIERS[2].label}</td><td class="val-fac-tier-2" data-value="${num(f2)}"></td></tr>`
-      : `<tr data-tier="fac-secondary">${tierCell(tiers[1])}<td class="val-fac-tier-2">${num(f2)}</td></tr>`
-        + KINDS.map(([k, label]) => `<tr class="use" data-tier="fac-secondary" hidden><td>${label}${facilityIconSvg(k)}</td><td>${num(facCount(2, k))}</td></tr>`).join(""),
-    waits(tiers[2])
-      ? `<tr class="pending" hidden><td>${swatch(3)}${IMPACT_TIERS[3].label}</td><td class="val-fac-tier-3" data-value="${num(f3)}"></td></tr>`
-      : `<tr data-tier="fac-tertiary">${tierCell(tiers[2])}<td class="val-fac-tier-3">${num(f3)}</td></tr>`
-        + KINDS.map(([k, label]) => `<tr class="use" data-tier="fac-tertiary" hidden><td>${label}${facilityIconSvg(k)}</td><td>${num(facCount(3, k))}</td></tr>`).join("")
-  ];
-
-  const structureRows = [
-    `<tr data-tier="str-primary">${tierCell(tiers[0])}<td class="val-str-tier-1">${n(s1)}</td></tr>`
-      + (useByTier?.primary ?? []).map((u) => `<tr class="use" data-tier="str-primary" hidden><td>${u.use}</td><td>${n(u.buildings)}</td></tr>`).join(""),
-    waits(tiers[1])
-      ? `<tr class="pending" hidden><td>${swatch(2)}${IMPACT_TIERS[2].label}</td><td class="val-str-tier-2" data-value="${n(s2)}"></td></tr>`
-      : `<tr data-tier="str-secondary">${tierCell(tiers[1])}<td class="val-str-tier-2">${n(s2)}</td></tr>`
-        + (useByTier?.secondary ?? []).map((u) => `<tr class="use" data-tier="str-secondary" hidden><td>${u.use}</td><td>${n(u.buildings)}</td></tr>`).join(""),
-    waits(tiers[2])
-      ? `<tr class="pending" hidden><td>${swatch(3)}${IMPACT_TIERS[3].label}</td><td class="val-str-tier-3" data-value="${n(s3)}"></td></tr>`
-      : `<tr data-tier="str-tertiary">${tierCell(tiers[2])}<td class="val-str-tier-3">${n(s3)}</td></tr>`
-        + (useByTier?.tertiary ?? []).map((u) => `<tr class="use" data-tier="str-tertiary" hidden><td>${u.use}</td><td>${n(u.buildings)}</td></tr>`).join("")
-  ];
-
+  // Step 2 shows only the flooded row; the other rows wait hidden with their
+  // number (data-value) until "Calculate cascading impacts" below the table
+  const pendingRow = (t, value) => `<tr class="pending" hidden><td>${swatch(t.i)}${IMPACT_TIERS[t.i].label}</td><td data-value="${value}"></td></tr>`;
+  const peopleRows = tiers.map((t) => (waits(t) ? pendingRow(t, n(t.pop_day)) : `<tr><td>${swatch(t.i)}${t.i === 1 ? "In the flood zone" : IMPACT_TIERS[t.i].label}</td><td>${n(t.pop_day)}</td></tr>`)); // people: the flooded tier reads "In the flood zone"
+  const structureRows = tiers.map((t) => waits(t) ? pendingRow(t, n(t.count)) : `<tr data-tier="str-${t.key}">${tierCell(t)}<td>${n(t.count)}</td></tr>`
+    + (useByTier?.[t.key] ?? []).map((u) => `<tr class="use" data-tier="str-${t.key}" hidden><td>${u.use}</td><td>${n(u.buildings)}</td></tr>`).join(""));
+  const facilityRows = tiers.map((t) => waits(t) ? pendingRow(t, facCount(t.i) ? n(facCount(t.i)) : "–") : `<tr data-tier="fac-${t.key}">${tierCell(t)}<td>${num(facCount(t.i))}</td></tr>`
+    + KINDS.map(([k, label]) => `<tr class="use" data-tier="fac-${t.key}" hidden><td>${label}${facilityIconSvg(k)}</td><td>${num(facCount(t.i, k))}</td></tr>`).join(""));
   // Rows of one table; while pending, the total waits hidden too
   const body = (rows, total) => `<tbody>${rows.join("")}${pending ? total.replace('<tr class="total">', '<tr class="total pending" hidden>') : total}</tbody>`;
   const addRow = pending ? `<button class="add-row">+ Calculate cascading impacts</button>` : "";
@@ -843,7 +552,8 @@ function allImpactsHtml(pending = false) {
   const hasCause = (p) => links.some((l) => l.to === p.name && facs.some((q) => q.name === l.from));
   const events = [];
   const add = (e, depth, lasts) => {
-    const kids = facs.filter((p) => p.impact_h != null && links.some((l) => l.from === e.name && l.to === p.name)).map(event).sort((a, b) => a.h - b.h);
+    // Each facility once, under its first cause (it may lose services from several)
+    const kids = facs.filter((p) => p.impact_h != null && (p.causes ?? "").split("; ").includes(e.name)).map(event).sort((a, b) => a.h - b.h);
     events.push({ ...e, depth, lasts, hasKids: kids.length > 0 });
     kids.forEach((k, i) => add(k, depth + 1, [...lasts, i === kids.length - 1]));
   };
@@ -873,17 +583,17 @@ function allImpactsHtml(pending = false) {
     <h2>Estimated impacts</h2>
     <h3>People</h3>
     <table class="cols">
-      ${body(peopleRows, `<tr class="total"><td>Total</td><td class="val-people-total" data-value="${n(pTot)}">${n(pending ? p1 : pTot)}</td></tr>`)}
+      ${body(peopleRows, `<tr class="total"><td>Total</td><td data-value="${n(tiers.reduce((a, t) => a + t.pop_day, 0))}">${n(sum("pop_day"))}</td></tr>`)}
     </table>
     ${addRow}
     <h3>Critical facilities</h3>
     <table class="cols expandable">
-      ${body(facilityRows, `<tr class="total"><td>Total</td><td class="val-fac-total" data-value="${fTot > 0 ? n(fTot) : "–"}">${pending ? (f1 > 0 ? n(f1) : "–") : (fTot > 0 ? n(fTot) : "–")}</td></tr>`)}
+      ${body(facilityRows, `<tr class="total"><td>Total</td><td data-value="${facCount(null)}">${pending ? facCount(1) : facCount(null)}</td></tr>`)}
     </table>
     ${addRow}
     <h3>Other structures</h3>
     <table class="cols expandable">
-      ${body(structureRows, `<tr class="total"><td>Total</td><td class="val-str-total" data-value="${n(sTot)}">${n(pending ? s1 : sTot)}</td></tr>`)}
+      ${body(structureRows, `<tr class="total"><td>Total</td><td data-value="${n(tiers.reduce((a, t) => a + t.count, 0))}">${n(sum("count"))}</td></tr>`)}
     </table>
     ${addRow}
     <p class="note">Each building is counted once.</p>
@@ -947,7 +657,7 @@ function go(i) {
   if (i < 0 || i >= steps.length || i === current) return;
   const from = current;
   current = i;
-  agent?.close?.();
+  agent.close();
   skip = null;
   stopGlide?.();
   stopGlide = null;

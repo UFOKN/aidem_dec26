@@ -174,7 +174,7 @@
 </head>
 <body>
   <div id="loading" role="status" aria-label="Loading"><img src="mark.svg" alt="" width="42" height="42">AidEM<span aria-hidden="true">Loading …</span></div>
-  <script>setTimeout(() => document.getElementById("loading")?.remove(), 5000); // should a script fail</script>
+  <script>setTimeout(() => document.getElementById("loading")?.remove(), 20000); // should a script fail</script>
   <div class="card">
     <div class="head"><p class="step"></p><button class="btn minimize" data-variant="ghost" data-size="icon-sm" aria-label="Minimize the guided tour" title="Minimize"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-4v-4" /><path d="M20 4l-6 6" /><path d="M6 14h4v4" /><path d="M10 14l-6 6" /></svg></button></div>
     <div class="content" aria-live="polite"></div>
