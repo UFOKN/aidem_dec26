@@ -19,8 +19,8 @@ const DAM_PADDING = { top: 0, right: 0, bottom: 0, left: 380 };
 // The cascade analysis for the sidebar's impacts tables (scripts/build_data.py,
 // build_cascade): its summary, each tier's buildings by use, and the facilities,
 // their links and service areas. Any of them may be missing (null).
-const [impacts, useByTier, cascadeFacilities, cascadeLinks, serviceAreas] = await Promise.all(
-  ["cascade_summary.json", "cascade_use_by_tier.json", "cascade_facilities.geojson", "cascade_links.geojson", "cascade_service_areas.geojson"].map((f) => loadData(f)));
+const [impacts, useByTier, cascadeFacilities, cascadeLinks, serviceAreas, consequencesTimeSeries] = await Promise.all(
+  ["cascade_summary.json", "cascade_use_by_tier.json", "cascade_facilities.geojson", "cascade_links.geojson", "cascade_service_areas.geojson", "consequences_timeseries.json"].map((f) => loadData(f)));
 const n = (v) => Math.round(v).toLocaleString("en-US");
 const tierSwatch = (i) => `<i style="background:${IMPACT_TIERS[i].color}${IMPACT_TIERS[i].stroke ? `; box-shadow: inset 0 0 0 1px ${IMPACT_TIERS[i].stroke}` : ""}"></i>`;
 
@@ -35,6 +35,10 @@ const app = await createMap({
   mapOptions: { bounds: undefined, ...DAM_VIEW, padding: DAM_PADDING },
 });
 window.app = app;
+
+app.on("time", (t) => {
+  updateSidebarValues(t);
+});
 
 // Keyframe elevations are the ground under each centre (m). During the flight
 // the camera's focus height is interpolated between them instead of following
@@ -479,20 +483,148 @@ function syncIndirect() {
   if (!el) return;
   sidebar.querySelector("section.all-impacts")?.remove(); // replaced along with the section, not stacked
   el.outerHTML = current >= 1 ? impactsHtml(current >= 2) : `<section class="indirect" hidden></section>`;
+  updateSidebarValues(app?.time ?? BREACH_HOURS);
   if (app.facility) renderDetail();
+}
+
+function getConsequencesForTime(h) {
+  if (!consequencesTimeSeries || !consequencesTimeSeries.length) return null;
+  const clamped = Math.max(0, Math.min(18.0, Number.isFinite(h) ? h : (app?.time ?? 0)));
+  
+  let lower = consequencesTimeSeries[0];
+  let upper = consequencesTimeSeries[consequencesTimeSeries.length - 1];
+  for (let i = 0; i < consequencesTimeSeries.length - 1; i++) {
+    if (clamped >= consequencesTimeSeries[i].hours && clamped <= consequencesTimeSeries[i + 1].hours) {
+      lower = consequencesTimeSeries[i];
+      upper = consequencesTimeSeries[i + 1];
+      break;
+    }
+  }
+
+  const span = upper.hours - lower.hours;
+  const factor = span > 0 ? (clamped - lower.hours) / span : 0;
+  const lerp = (k) => Math.round((lower[k] ?? 0) + factor * ((upper[k] ?? 0) - (lower[k] ?? 0)));
+
+  return {
+    hours: clamped,
+    sim_time: factor < 0.5 ? lower.sim_time : upper.sim_time,
+    clock_display: factor < 0.5 ? lower.clock_display : upper.clock_display,
+    life_loss_0_2h: lerp("life_loss_0_2h"),
+    life_loss_2_6h: lerp("life_loss_2_6h"),
+    people_flooded: lerp("people_flooded"),
+    people_los: lerp("people_los"),
+    people_cascading_los: lerp("people_cascading_los"),
+    people_total: lerp("people_total"),
+    facilities_flooded: lerp("facilities_flooded"),
+    facilities_los: lerp("facilities_los"),
+    facilities_cascading_los: lerp("facilities_cascading_los"),
+    facilities_total: lerp("facilities_total"),
+    structures_flooded: lerp("structures_flooded"),
+    structures_los: lerp("structures_los"),
+    structures_cascading_los: lerp("structures_cascading_los"),
+    structures_total: lerp("structures_total"),
+  };
+}
+
+function updateSidebarValues(t) {
+  const cs = getConsequencesForTime(t);
+  if (!cs || !sidebar) return;
+
+  // 1. Estimated Life Loss
+  const llA = cs.life_loss_0_2h;
+  const llB = cs.life_loss_2_6h;
+  const elLlA = sidebar.querySelector(".val-ll-0-2h");
+  if (elLlA) elLlA.textContent = n(llA);
+  const elLlB = sidebar.querySelector(".val-ll-2-6h");
+  if (elLlB) elLlB.textContent = n(llB);
+
+  const maxLl = 900;
+  const pctA = Math.min(100, Math.max(0, (llA / maxLl) * 100));
+  const pctB = Math.min(100, Math.max(0, (llB / maxLl) * 100));
+
+  const barFirst = sidebar.querySelector(".bar.bar-first") || sidebar.querySelector(".lives-bars .bar:not(.second)");
+  if (barFirst) barFirst.style.width = `${pctA}%`;
+  const barSecond = sidebar.querySelector(".lives-bars .bar.second");
+  if (barSecond) barSecond.style.width = `${pctB}%`;
+
+  const isPending = current === 1;
+
+  // 2. People table
+  const pTier1 = sidebar.querySelector(".val-people-tier-1");
+  if (pTier1) pTier1.textContent = n(cs.people_flooded);
+  const pTier2 = sidebar.querySelector(".val-people-tier-2");
+  if (pTier2) {
+    if (isPending) pTier2.dataset.value = n(cs.people_los);
+    else pTier2.textContent = n(cs.people_los);
+  }
+  const pTier3 = sidebar.querySelector(".val-people-tier-3");
+  if (pTier3) {
+    if (isPending) pTier3.dataset.value = n(cs.people_cascading_los);
+    else pTier3.textContent = n(cs.people_cascading_los);
+  }
+  const pTotal = sidebar.querySelector(".val-people-total");
+  if (pTotal) {
+    pTotal.dataset.value = n(cs.people_total);
+    pTotal.textContent = n(isPending ? cs.people_flooded : cs.people_total);
+  }
+
+  // 3. Critical Facilities table
+  const fTier1 = sidebar.querySelector(".val-fac-tier-1");
+  if (fTier1) fTier1.textContent = cs.facilities_flooded > 0 ? n(cs.facilities_flooded) : "–";
+  const fTier2 = sidebar.querySelector(".val-fac-tier-2");
+  if (fTier2) {
+    const valStr = cs.facilities_los > 0 ? n(cs.facilities_los) : "–";
+    if (isPending) fTier2.dataset.value = valStr;
+    else fTier2.textContent = valStr;
+  }
+  const fTier3 = sidebar.querySelector(".val-fac-tier-3");
+  if (fTier3) {
+    const valStr = cs.facilities_cascading_los > 0 ? n(cs.facilities_cascading_los) : "–";
+    if (isPending) fTier3.dataset.value = valStr;
+    else fTier3.textContent = valStr;
+  }
+  const fTotal = sidebar.querySelector(".val-fac-total");
+  if (fTotal) {
+    fTotal.dataset.value = n(cs.facilities_total);
+    fTotal.textContent = n(isPending ? cs.facilities_flooded : cs.facilities_total);
+  }
+
+  // 4. Other Structures table
+  const sTier1 = sidebar.querySelector(".val-str-tier-1");
+  if (sTier1) sTier1.textContent = n(cs.structures_flooded);
+  const sTier2 = sidebar.querySelector(".val-str-tier-2");
+  if (sTier2) {
+    if (isPending) sTier2.dataset.value = n(cs.structures_los);
+    else sTier2.textContent = n(cs.structures_los);
+  }
+  const sTier3 = sidebar.querySelector(".val-str-tier-3");
+  if (sTier3) {
+    if (isPending) sTier3.dataset.value = n(cs.structures_cascading_los);
+    else sTier3.textContent = n(cs.structures_cascading_los);
+  }
+  const sTotal = sidebar.querySelector(".val-str-total");
+  if (sTotal) {
+    sTotal.dataset.value = n(cs.structures_total);
+    sTotal.textContent = n(isPending ? cs.structures_flooded : cs.structures_total);
+  }
 }
 
 // Direct life loss as two bars on one scale (Figma comment, Nov 19: "do this vis
 // for now"): the 0-2 h warning bar fills the width, the 2-6 h warning bar is
 // scaled to it, its figure ending at the bar's end.
 function livesBars(zones) {
+  const cs = getConsequencesForTime(app?.time);
   const tot = (k) => zones.reduce((a, z) => a + z[k], 0);
-  const [a, b] = [tot("LL_D_Min"), tot("LL_D_Amp")];
+  const maxLl = 900;
+  const a = cs ? cs.life_loss_0_2h : tot("LL_D_Min");
+  const b = cs ? cs.life_loss_2_6h : tot("LL_D_Amp");
+  const pctA = Math.min(100, Math.max(0, (a / maxLl) * 100));
+  const pctB = Math.min(100, Math.max(0, (b / maxLl) * 100));
   return `<div class="lives-bars" role="img" aria-label="Direct life loss: ${n(a)} with 0 to 2 hours of warning, ${n(b)} with 2 to 6 hours">
-      <div class="lbl"><span>0\u202F–\u202F2 h warning</span><b>${n(a)}</b></div>
-      <div class="track"><div class="bar" style="width:100%"></div></div>
-      <div class="track"><div class="bar second" style="width:${(100 * b) / a}%"></div></div>
-      <div class="lbl"><span>2\u202F–\u202F6 h warning</span><b>${n(b)}</b></div>
+      <div class="lbl"><span>0\u202F–\u202F2 h warning</span><b class="val-ll-0-2h">${n(a)}</b></div>
+      <div class="track"><div class="bar bar-first" style="width:${pctA}%"></div></div>
+      <div class="track"><div class="bar second" style="width:${pctB}%"></div></div>
+      <div class="lbl"><span>2\u202F–\u202F6 h warning</span><b class="val-ll-2-6h">${n(b)}</b></div>
     </div>`;
 }
 
@@ -537,12 +669,18 @@ function allImpactsHtml(pending = false) {
   const waits = (t) => pending && t.i > 1;
   // Step 2 shows only the flooded row; the other rows wait hidden with their
   // number (data-value) until "Calculate cascading impacts" below the table
-  const pendingRow = (t, value) => `<tr class="pending" hidden><td>${swatch(t.i)}${IMPACT_TIERS[t.i].label}</td><td data-value="${value}"></td></tr>`;
-  const peopleRows = tiers.map((t) => (waits(t) ? pendingRow(t, n(t.pop_day)) : `<tr><td>${swatch(t.i)}${t.i === 1 ? "In the flood zone" : IMPACT_TIERS[t.i].label}</td><td>${n(t.pop_day)}</td></tr>`)); // people: the flooded tier reads "In the flood zone"
-  const structureRows = tiers.map((t) => waits(t) ? pendingRow(t, n(t.count)) : `<tr data-tier="str-${t.key}">${tierCell(t)}<td>${n(t.count)}</td></tr>`
-    + (useByTier?.[t.key] ?? []).map((u) => `<tr class="use" data-tier="str-${t.key}" hidden><td>${u.use}</td><td>${n(u.buildings)}</td></tr>`).join(""));
-  const facilityRows = tiers.map((t) => waits(t) ? pendingRow(t, facCount(t.i) ? n(facCount(t.i)) : "–") : `<tr data-tier="fac-${t.key}">${tierCell(t)}<td>${num(facCount(t.i))}</td></tr>`
-    + KINDS.map(([k, label]) => `<tr class="use" data-tier="fac-${t.key}" hidden><td>${label}${facilityIconSvg(k)}</td><td>${num(facCount(t.i, k))}</td></tr>`).join(""));
+  const pendingRow = (t, value, cls = "") => `<tr class="pending" hidden><td>${swatch(t.i)}${IMPACT_TIERS[t.i].label}</td><td class="${cls}" data-value="${value}"></td></tr>`;
+  const peopleRows = tiers.map((t, idx) => (waits(t)
+    ? pendingRow(t, n(t.pop_day), `val-people-tier-${idx + 1}`)
+    : `<tr><td>${swatch(t.i)}${t.i === 1 ? "In the flood zone" : IMPACT_TIERS[t.i].label}</td><td class="val-people-tier-${idx + 1}">${n(t.pop_day)}</td></tr>`));
+  const structureRows = tiers.map((t, idx) => waits(t)
+    ? pendingRow(t, n(t.count), `val-str-tier-${idx + 1}`)
+    : `<tr data-tier="str-${t.key}">${tierCell(t)}<td class="val-str-tier-${idx + 1}">${n(t.count)}</td></tr>`
+      + (useByTier?.[t.key] ?? []).map((u) => `<tr class="use" data-tier="str-${t.key}" hidden><td>${u.use}</td><td>${n(u.buildings)}</td></tr>`).join(""));
+  const facilityRows = tiers.map((t, idx) => waits(t)
+    ? pendingRow(t, facCount(t.i) ? n(facCount(t.i)) : "–", `val-fac-tier-${idx + 1}`)
+    : `<tr data-tier="fac-${t.key}">${tierCell(t)}<td class="val-fac-tier-${idx + 1}">${num(facCount(t.i))}</td></tr>`
+      + KINDS.map(([k, label]) => `<tr class="use" data-tier="fac-${t.key}" hidden><td>${label}${facilityIconSvg(k)}</td><td>${num(facCount(t.i, k))}</td></tr>`).join(""));
   // Rows of one table; while pending, the total waits hidden too
   const body = (rows, total) => `<tbody>${rows.join("")}${pending ? total.replace('<tr class="total">', '<tr class="total pending" hidden>') : total}</tbody>`;
   const addRow = pending ? `<button class="add-row">+ Calculate cascading impacts</button>` : "";
@@ -583,17 +721,17 @@ function allImpactsHtml(pending = false) {
     <h2>Estimated impacts</h2>
     <h3>People</h3>
     <table class="cols">
-      ${body(peopleRows, `<tr class="total"><td>Total</td><td data-value="${n(tiers.reduce((a, t) => a + t.pop_day, 0))}">${n(sum("pop_day"))}</td></tr>`)}
+      ${body(peopleRows, `<tr class="total"><td>Total</td><td class="val-people-total" data-value="${n(tiers.reduce((a, t) => a + t.pop_day, 0))}">${n(sum("pop_day"))}</td></tr>`)}
     </table>
     ${addRow}
     <h3>Critical facilities</h3>
     <table class="cols expandable">
-      ${body(facilityRows, `<tr class="total"><td>Total</td><td data-value="${facCount(null)}">${pending ? facCount(1) : facCount(null)}</td></tr>`)}
+      ${body(facilityRows, `<tr class="total"><td>Total</td><td class="val-fac-total" data-value="${facCount(null)}">${pending ? facCount(1) : facCount(null)}</td></tr>`)}
     </table>
     ${addRow}
     <h3>Other structures</h3>
     <table class="cols expandable">
-      ${body(structureRows, `<tr class="total"><td>Total</td><td data-value="${n(tiers.reduce((a, t) => a + t.count, 0))}">${n(sum("count"))}</td></tr>`)}
+      ${body(structureRows, `<tr class="total"><td>Total</td><td class="val-str-total" data-value="${n(tiers.reduce((a, t) => a + t.count, 0))}">${n(sum("count"))}</td></tr>`)}
     </table>
     ${addRow}
     <p class="note">Each building is counted once.</p>
