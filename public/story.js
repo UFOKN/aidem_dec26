@@ -66,6 +66,7 @@ const VISTA_AT = 9.35;        // h: pull-back ends as the front reaches the loop
 const GLIDE_FROM = VISTA_AT;  // h: no hold; the eases in and out of the vista make the pause
 const JOHNSTOWN_HOURS = 10.0; // h: the front reaches downtown Johnstown
 const FLOOD_SPEED = 0.06;     // simulated hours per second while the flood plays
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Map padding keeps content clear of the card (300px wide, bottom-left).
 // The opening view uses none, so it matches the explorer view it came from.
@@ -134,11 +135,11 @@ const steps = [
     // Added to the card at the end of the flood animation (the result of step 2).
     result: `<p>We combine it with local data to deliver location-specific risk insights.</p>`,
     next: "Calculate cascading impacts →", // "Skip →" while the animation runs
-    show({ fly, slide }) {
+    show({ fly, slide, keepTime = false } = {}) {
       app.setInteractive(true);
       hidePill();
       app.setFlood("arrival_first");
-      app.setTime(JOHNSTOWN_HOURS);
+      if (!keepTime) app.setTime(JOHNSTOWN_HOURS);
       // Direct impacts follow the flood clock; the cascades wait for step 3.
       showImpacts({ direct: true, indirect: false });
       app.selectFacility(null);
@@ -149,7 +150,7 @@ const steps = [
           content.insertAdjacentHTML("beforeend", this.result.replace("<p>", '<p class="result">'));
         });
       showTools(slide); // toolbar and layer panel with the time slider
-      moveCamera({ ...JOHNSTOWN, padding: NO_PADDING }, fly);
+      if (!keepTime) moveCamera({ ...JOHNSTOWN, padding: NO_PADDING }, fly);
     },
   },
   {
@@ -212,7 +213,7 @@ const steps = [
 // Point, then a glide to Johnstown as the front gets there. Ends in step 2.
 async function playFlood() {
   ensurePanel().classList.add("slider-only");
-  setTransition(true); // the slider shows at once, but can't be used until the flood has got to Johnstown
+  setTransition(true); // the slider shows at once
   app.setFlood("arrival_first", { fade: true });
   showImpacts({ direct: true, indirect: false }); // they appear as the water reaches them
   app.setTime(BREACH_HOURS);
@@ -227,28 +228,55 @@ async function playFlood() {
   }
   if (current !== 1) return;
   app.map.setCenterClampedToGround(false);
+
+  // Settle at breach time so the reader clearly sees 2:00 PM at the Breach marker
+  app.setTime(BREACH_HOURS);
+  await wait(300);
+  if (current !== 1 || skipped) return;
+
+  let reachedJohnstown = false;
   if (!skipped) {
     stopGlide = app.on("time", (t) => {
       if (t <= VISTA_AT) {
         // The dam's offset from the card eases out while the camera leaves it
         const k = ease((t - BREACH_HOURS) / (VISTA_AT - BREACH_HOURS));
         app.map.jumpTo({ ...lerpCamera(DAM_VIEW, VISTA, k, TO_VISTA_VIA), padding: { ...NO_PADDING, left: DAM_PADDING.left * (1 - k) } });
-      } else if (t >= GLIDE_FROM) {
+      } else if (t < JOHNSTOWN_HOURS) {
         app.map.jumpTo(lerpCamera(VISTA, JOHNSTOWN, ease((t - GLIDE_FROM) / (JOHNSTOWN_HOURS - GLIDE_FROM))));
+      } else if (!reachedJohnstown) {
+        // Camera reaches Johnstown (3:10 PM): dock camera at Johnstown, show Step 2 card & tools,
+        // but DO NOT STOP the flood! It keeps playing down the valley.
+        reachedJohnstown = true;
+        app.map.jumpTo({ ...JOHNSTOWN, padding: NO_PADDING });
+        app.map.setCenterClampedToGround(true);
+        app.setInteractive(true);
+        steps[1].show({ fly: false, slide: true, keepTime: true });
+        setTransition(false);
+        setSkip(null);
+        stopGlide?.();
+        stopGlide = null;
       }
     });
-    await app.play({ to: JOHNSTOWN_HOURS, speed: FLOOD_SPEED });
+
+    // Play continuously all the way to app.maxHours (18h / 11:10 PM) without stopping at 3:10 PM!
+    // It stops ONLY when the reader clicks the knob or clicks the pause/play button.
+    await app.play({ to: app.maxHours, speed: FLOOD_SPEED });
     stopGlide?.();
     stopGlide = null;
   }
   if (current !== 1) return; // left the step mid-animation
-  setTransition(false);
   setSkip(null);
   app.map.setCenterClampedToGround(true);
-  steps[1].show({ fly: false, slide: true }); // played through or skipped: step 2's state
-  // The flood keeps going after the flight; the time slider in the layer
-  // panel can pause it. Leaving the step stops it (go).
-  app.play({ to: app.maxHours, speed: FLOOD_SPEED });
+  app.setInteractive(true);
+
+  if (skipped) {
+    steps[1].show({ fly: false, slide: true }); // skipped: step 2's end state
+    setTransition(false);
+  } else if (!reachedJohnstown) {
+    // Paused by reader before reaching Johnstown: keep current time & camera, enable tools
+    steps[1].show({ fly: false, slide: false, keepTime: true });
+    setTransition(false);
+  }
 }
 
 // Map layers of steps 3 and 4. Coming from step 2 the reader's flood layer
@@ -372,7 +400,6 @@ function setTransition(on) {
   const el = ensurePanel();
   el.classList.toggle("slider-only", on);
   el.classList.toggle("early", on);
-  for (const c of el.querySelectorAll(".play, input.time")) c.disabled = on;
 }
 function showTools(slide = true) {
   ensurePanel();
