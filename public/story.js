@@ -8,6 +8,7 @@ import { cascadeGraphSvg } from "./map/cascade-graph.js";
 import { createAgent } from "./agent/ask.js";
 import { reveal } from "./loading.js";
 import { floodTables, toggleUses } from "./summary.js";
+import { storyCard } from "./story-card.js";
 
 // Opening view on the South Fork Dam (from the explorer's URL
 // #16.72/40.348515/-78.774338/176.3/60: zoom/lat/lng/bearing/pitch).
@@ -150,7 +151,11 @@ const steps = [
       showImpacts({ direct: true, indirect: false });
       app.selectFacility(null);
       app.setCascades(false); // a selected facility shows no cascade before step 3
-      if (!content.querySelector(".result")) content.insertAdjacentHTML("beforeend", this.result.replace("<p>", '<p class="result enter">'));
+      if (!content.querySelector(".result"))
+        cardUi.change(() => {
+          content.querySelector("p")?.classList.add("note");
+          content.insertAdjacentHTML("beforeend", this.result.replace("<p>", '<p class="result">'));
+        });
       showTools(slide); // toolbar and layer panel with the time slider
       if (!keepTime) moveCamera({ ...JOHNSTOWN, padding: NO_PADDING }, fly);
     },
@@ -938,30 +943,8 @@ const content = document.querySelector(".card .content");
 const prev = document.querySelector(".card .prev");
 const next = document.querySelector(".card .next");
 const startOver = document.querySelector(".card .start-over");
-// Minimize: the card shrinks to a "Guided tour +" button that opens it again
-document.querySelector(".card .head").addEventListener("click", () => card.classList.add("min")); // the whole header row, as in the EM interface
-document.querySelector(".card .restore").addEventListener("click", () => card.classList.remove("min"));
+const cardUi = storyCard(card);
 let current = -1;
-
-// New card text, written like an agent would: the old text slides out
-// the top of the card, then the new paragraphs appear one after another.
-const PARAGRAPH_DELAY = 350; // ms between paragraphs
-function setCardText(html) {
-  const old = content.hasChildNodes() && content.cloneNode(true);
-  if (old) {
-    const card = content.parentElement;
-    old.classList.add("leaving");
-    for (const el of old.querySelectorAll(".enter")) { el.classList.remove("enter"); el.style.animationDelay = ""; } // already shown
-    Object.assign(old.style, { top: `${content.offsetTop}px`, left: `${content.offsetLeft}px`, width: `${content.offsetWidth}px` });
-    card.append(old);
-    old.addEventListener("animationend", () => old.remove(), { once: true });
-  }
-  content.innerHTML = html;
-  [...content.children].forEach((el, i) => {
-    el.classList.add("enter");
-    el.style.animationDelay = `${(old ? 200 : 0) + i * PARAGRAPH_DELAY}ms`;
-  });
-}
 
 // During step 2's animation the next button becomes a skip button.
 let skip = null;
@@ -983,12 +966,14 @@ function go(i) {
   app.pause();
   if (panel) setTransition(false);
   const step = steps[i];
-  setCardText(step.html);
-  document.querySelector(".card .step").textContent = step.title;
-  document.querySelector(".card .head").hidden = i === 0;
-  next.textContent = step.next;
-  prev.hidden = i === 0;
-  startOver.hidden = i === 0;
+  cardUi.change(() => {
+    content.innerHTML = step.html;
+    document.querySelector(".card .step").textContent = step.title;
+    document.querySelector(".card .head").hidden = i === 0;
+    next.textContent = step.next;
+    prev.hidden = i === 0;
+    startOver.hidden = i === 0;
+  });
   syncIndirect();
   history.replaceState(null, "", `#${i + 1}`);
   if (from === 0 && i === 1) playFlood();
