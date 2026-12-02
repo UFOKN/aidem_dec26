@@ -239,8 +239,6 @@ export function zonePopupHtml(p) {
       <tbody>
         <tr><th>Structures flooded</th><td>${fmt(p.All_Struct)}</td></tr>
         <tr><th>&nbsp; of which critical</th><td>${fmt(p.Crt_Struct)}</td></tr>
-        <tr><th>Likely to collapse</th><td>${fmt(p.All_Collps)}</td></tr>
-        <tr><th>&nbsp; of which critical</th><td>${fmt(p.Crt_Collps)}</td></tr>
       </tbody>
       <tbody>
         <tr><th>Population at risk</th><td>${fmt(p.PAR_Day)}</td></tr>

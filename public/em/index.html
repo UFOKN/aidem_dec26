@@ -1933,7 +1933,7 @@
           label: "Flooding",
           title: "Flooding",
           html: () =>
-            `<h3>Scenario</h3><div class="facts">${floodTables(nFac(sum("All_Collps")))}</div>${floodLayersHtml()}`,
+            `<h3>Scenario</h3><div class="facts">${floodTables()}</div>${floodLayersHtml()}`,
         },
         {
           id: "risk",
@@ -1972,7 +1972,6 @@
         ["Typical depth", (p) => `${p.Depth_lowq}\u202F–\u202F${p.Depth_uppq} ft`],
         ["Buildings flooded", (p) => `<span class="val-z${p.Zone}-bldg">${n(p.All_Struct)}</span>`],
         ["Critical facilities", (p) => `<span class="val-z${p.Zone}-fac">${nFac(p.Crt_Struct)}</span>`],
-        ["Likely to collapse", (p) => n(p.All_Collps)],
       ];
       // The upload box once the EAP is in: greyed out, with the file
       const uploadBoxHtml = `<button class="upload upload-eap"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 9l5 -5l5 5" /><path d="M12 4l0 12" /></svg><p>Upload your county's Emergency Action Plan</p></button>`;

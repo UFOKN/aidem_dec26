@@ -472,10 +472,10 @@ function facilityHtml(p) {
   return `<div class="detail">
     <button class="btn back" data-variant="ghost" data-size="sm">← Summary</button>
     <section>
-      <h2>${facilityName(p.name)}</h2>
+      <h2><i style="background:${tier.color}"></i>${facilityName(p.name)}</h2>
+      <p class="type">${p.type}</p>
       <table>
-        <tr><td>Facility</td><td>${p.type}</td></tr>
-        <tr><td>Impact</td><td><i style="background:${tier.color}"></i>${status}</td></tr>
+        <tr><td>Impact</td><td>${status}</td></tr>
         <tr><td>Time of impact</td><td>${when ?? "no time"}</td></tr>
       </table>
     </section>
@@ -496,7 +496,7 @@ function sidebarHtml() {
   return `<div class="scroll">
     <section>
     <h2>Flood modeling</h2>
-    ${floodTables(n(Object.keys(ZONES).reduce((a, z) => a + app.zoneStats(+z).All_Collps, 0)))}
+    ${floodTables()}
     </section>
     <section class="indirect" hidden></section></div>`;
 }
@@ -550,7 +550,18 @@ function getConsequencesForTime(h) {
     structures_los: lerp("structures_los"),
     structures_cascading_los: lerp("structures_cascading_los"),
     structures_total: lerp("structures_total"),
+    damages_direct_usd: (lower.damages_direct_usd ?? 0) + factor * ((upper.damages_direct_usd ?? 0) - (lower.damages_direct_usd ?? 0)),
+    damages_indirect_usd: (lower.damages_indirect_usd ?? 0) + factor * ((upper.damages_indirect_usd ?? 0) - (lower.damages_indirect_usd ?? 0)),
+    damages_total_usd: (lower.damages_total_usd ?? 0) + factor * ((upper.damages_total_usd ?? 0) - (lower.damages_total_usd ?? 0)),
   };
+}
+
+export function formatUsd(v) {
+  if (v == null || v === 0) return "$0";
+  if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
+  if (v >= 1e6) return `$${(v / 1e6).toFixed(1)}M`;
+  if (v >= 1e3) return `$${Math.round(v / 1e3).toLocaleString("en-US")}K`;
+  return `$${Math.round(v).toLocaleString("en-US")}`;
 }
 
 function updateSidebarValues(t) {
@@ -634,6 +645,20 @@ function updateSidebarValues(t) {
     sTotal.dataset.value = n(cs.structures_total);
     sTotal.textContent = n(isPending ? cs.structures_flooded : cs.structures_total);
   }
+
+  // 5. Monetary damages table
+  const elDamDirect = sidebar.querySelector(".val-damage-direct");
+  if (elDamDirect) elDamDirect.textContent = formatUsd(cs.damages_direct_usd);
+  const elDamIndirect = sidebar.querySelector(".val-damage-indirect");
+  if (elDamIndirect) {
+    if (isPending) elDamIndirect.dataset.value = formatUsd(cs.damages_indirect_usd);
+    else elDamIndirect.textContent = formatUsd(cs.damages_indirect_usd);
+  }
+  const elDamTotal = sidebar.querySelector(".val-damage-total");
+  if (elDamTotal) {
+    elDamTotal.dataset.value = formatUsd(cs.damages_total_usd);
+    elDamTotal.textContent = formatUsd(isPending ? cs.damages_direct_usd : cs.damages_total_usd);
+  }
 }
 
 // Direct life loss as two bars on one scale (Figma comment, Nov 19: "do this vis
@@ -686,6 +711,11 @@ function allImpactsHtml(pending = false) {
   const swatch = tierSwatch;
   const num = (v) => (v ? n(v) : `<span class="na">–</span>`);
   const tiers = [["primary", 1], ["secondary", 2], ["tertiary", 3]].map(([key, i]) => ({ key, i, ...impacts.buildings[key].first_affected }));
+  const cs = getConsequencesForTime(app?.time);
+  const mDirect = cs ? cs.damages_direct_usd : 0;
+  const mIndirect = cs ? cs.damages_indirect_usd : 0;
+  const mTotal = cs ? cs.damages_total_usd : 0;
+
   // Three tables, each under its own heading: people per tier, structures
   // (opening into buildings by use) and facilities (opening into their kinds)
   // The toggle after the label (kept on the label's last word), so swatches line up with the people table
@@ -699,7 +729,7 @@ function allImpactsHtml(pending = false) {
   const pendingRow = (t, value, cls = "") => `<tr class="pending" hidden><td>${swatch(t.i)}${IMPACT_TIERS[t.i].label}</td><td class="${cls}" data-value="${value}"></td></tr>`;
   const peopleRows = tiers.map((t, idx) => (waits(t)
     ? pendingRow(t, n(t.pop_day), `val-people-tier-${idx + 1}`)
-    : `<tr><td>${swatch(t.i)}${t.i === 1 ? "In the flood zone" : IMPACT_TIERS[t.i].label}</td><td class="val-people-tier-${idx + 1}">${n(t.pop_day)}</td></tr>`));
+    : `<tr><td>${swatch(t.i)}${t.i === 1 ? "Flooded" : IMPACT_TIERS[t.i].label}</td><td class="val-people-tier-${idx + 1}">${n(t.pop_day)}</td></tr>`));
   const structureRows = tiers.map((t, idx) => waits(t)
     ? pendingRow(t, n(t.count), `val-str-tier-${idx + 1}`)
     : `<tr data-tier="str-${t.key}">${tierCell(t)}<td class="val-str-tier-${idx + 1}">${n(t.count)}</td></tr>`
@@ -761,7 +791,17 @@ function allImpactsHtml(pending = false) {
       ${body(structureRows, `<tr class="total"><td>Total</td><td class="val-str-total" data-value="${n(tiers.reduce((a, t) => a + t.count, 0))}">${n(sum("count"))}</td></tr>`)}
     </table>
     ${addRow}
-    <p class="note">Each building is counted once.</p>
+    <h3>Monetary damages</h3>
+    <table class="cols">
+      ${body([
+        `<tr><td>Direct flood damage</td><td class="val-damage-direct">${formatUsd(mDirect)}</td></tr>`,
+        waits(tiers[1])
+          ? `<tr class="pending" hidden><td>Cascading indirect loss</td><td class="val-damage-indirect" data-value="${formatUsd(mIndirect)}"></td></tr>`
+          : `<tr><td>Cascading indirect loss</td><td class="val-damage-indirect">${formatUsd(mIndirect)}</td></tr>`
+      ], `<tr class="total"><td>Total damages</td><td class="val-damage-total" data-value="${formatUsd(mTotal)}">${formatUsd(pending ? mDirect : mTotal)}</td></tr>`)}
+    </table>
+    ${addRow}
+    <p class="note">Each building is counted once</p>
     ${SHOW_TIMELINE ? `<h3>Cascade timeline</h3>
     <ol class="cascade">${events.map(li).join("")}</ol>` : ""}
   </section>`;
